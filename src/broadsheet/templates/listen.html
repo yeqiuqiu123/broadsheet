@@ -38,7 +38,6 @@ try {
 
   <div class="ls-head">
     <h1 class="ls-title">Listen</h1>
-    <p class="ls-lede">Talks and episodes you queued from {{TITLE}}, with the transcript running alongside so you can jump to any line.</p>
     <div class="ls-head-actions">
       <button type="button" class="ls-primary" id="ls-add-toggle" aria-expanded="false" aria-controls="ls-drawer"><span class="ls-plus" aria-hidden="true">+</span> Add audio</button>
     </div>
@@ -46,14 +45,11 @@ try {
 
   <div class="ls-meta">
     <span class="ls-tally" id="ls-tally">0 episodes</span>
-    <span class="ls-mode" id="ls-mode" data-mode="checking">Checking for a running server…</span>
-  </div>
-
-  <div class="ls-feed">
-    <span class="ls-feed-label">Private feed</span>
-    <a class="ls-feed-url" id="ls-feed-url" href="{{PODCAST_FEED_URL}}">{{PODCAST_FEED_URL}}</a>
-    <button type="button" class="ls-quiet-btn ls-feed-copy" id="ls-feed-copy">Copy RSS</button>
-    <span class="ls-feed-hint" id="ls-feed-hint">Paste it into Apple Podcasts, Overcast or Pocket Casts to hear the queue on your phone.</span>
+    <span class="ls-meta-end">
+      <span class="ls-mode" id="ls-mode" data-mode="checking" role="status" hidden></span>
+      <a class="ls-feed-url" id="ls-feed-url" href="{{PODCAST_FEED_URL}}" hidden>{{PODCAST_FEED_URL}}</a>
+      <button type="button" class="ls-feed-copy" id="ls-feed-copy" title="Copy the private podcast feed for Apple Podcasts, Overcast or Pocket Casts"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5a9.5 9.5 0 0 1 9.5 9.5M3 7.25A5.75 5.75 0 0 1 8.75 13"/><circle cx="3.75" cy="12.25" r="1.25"/></svg><span id="ls-feed-copy-label">Copy RSS</span></button>
+    </span>
   </div>
 </header>
 
@@ -102,9 +98,9 @@ try {
 <main id="listen" class="ls-main" tabindex="-1">
   <div class="ls-layout">
     <aside class="ls-rail" aria-labelledby="ls-queue-title">
-      <div class="ls-section-head">
-        <h2 id="ls-queue-title">Queue</h2>
-        <span class="ls-num" id="ls-queue-count"></span>
+      <div class="ls-section-head ls-section-head--quiet">
+        <h2 id="ls-queue-title" class="ls-sr">Queue</h2>
+        <span class="ls-num ls-sr" id="ls-queue-count"></span>
       </div>
       <ol class="ls-queue" id="ls-queue"></ol>
     </aside>
@@ -119,20 +115,23 @@ try {
       </div>
 
       <div class="ls-transport" id="ls-transport" aria-label="Player">
-        <div class="ls-scrub" id="ls-scrub" data-disabled="true">
-          <span class="ls-scrub-track"></span>
-          <span class="ls-scrub-buffer" id="ls-buffer"></span>
-          <span class="ls-scrub-fill" id="ls-fill"></span>
-          <span class="ls-scrub-ticks" id="ls-ticks"></span>
-          <span class="ls-scrub-head" id="ls-head"></span>
-          <input type="range" id="ls-seek" min="0" max="1" step="1" value="0" aria-label="Seek" disabled>
-        </div>
         <div class="ls-controls">
           <button type="button" class="ls-play" id="ls-play" aria-label="Play" title="Play / pause (Space)" disabled>
             <svg class="ls-i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
             <svg class="ls-i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
           </button>
-          <span class="ls-clock" id="ls-clock" aria-live="off"><b id="ls-now">00:00</b> / <span id="ls-dur">00:00</span></span>
+          <div class="ls-bar ls-clock" id="ls-clock" aria-live="off">
+            <b class="ls-time" id="ls-now">00:00</b>
+            <div class="ls-scrub" id="ls-scrub" data-disabled="true">
+              <span class="ls-scrub-track"></span>
+              <span class="ls-scrub-buffer" id="ls-buffer"></span>
+              <span class="ls-scrub-fill" id="ls-fill"></span>
+              <span class="ls-scrub-ticks" id="ls-ticks"></span>
+              <span class="ls-scrub-head" id="ls-head"></span>
+              <input type="range" id="ls-seek" min="0" max="1" step="1" value="0" aria-label="Seek" disabled>
+            </div>
+            <span class="ls-time ls-time--dur" id="ls-dur">00:00</span>
+          </div>
           <div class="ls-keys" role="group" aria-label="Playback controls">
             <button type="button" class="ls-key" id="ls-back" title="Back 15 seconds (J)" aria-label="Back 15 seconds" disabled>−15<small class="ls-unit">s</small></button>
             <button type="button" class="ls-key" id="ls-fwd" title="Forward 30 seconds (L)" aria-label="Forward 30 seconds" disabled>+30<small class="ls-unit">s</small></button>
@@ -145,8 +144,8 @@ try {
       </div>
 
       <section class="ls-transcript" aria-labelledby="ls-tr-title">
-        <div class="ls-section-head">
-          <h3 id="ls-tr-title">Transcript</h3>
+        <div class="ls-section-head ls-section-head--quiet">
+          <h3 id="ls-tr-title" class="ls-sr">Transcript</h3>
           <span class="ls-hints" aria-hidden="true"><kbd>Space</kbd> play · <kbd>J</kbd> −15 · <kbd>L</kbd> +30 · <kbd>M</kbd> save line</span>
         </div>
         <div class="ls-tr-tools" id="ls-tr-tools" role="search">
@@ -190,7 +189,7 @@ try {
       <ol class="ls-paths">
         <li><span class="ls-path-title">Paste a link here</span><span class="ls-path-body">Choose <strong>+ Add audio</strong> and drop in a podcast MP3, an M4A, or a YouTube talk.</span></li>
         <li><span class="ls-path-title">From the terminal</span><span class="ls-path-body"><code>broadsheet listen add &lt;url&gt; --download</code></span></li>
-        <li><span class="ls-path-title">On your phone</span><span class="ls-path-body">Copy the private feed above into Apple Podcasts, Overcast or Pocket Casts. New episodes show up there too.</span></li>
+        <li><span class="ls-path-title">On your phone</span><span class="ls-path-body">Choose <strong>Copy RSS</strong> above and add it to Apple Podcasts, Overcast or Pocket Casts. New episodes show up there too.</span></li>
       </ol>
     </div>
   </section>
@@ -420,7 +419,9 @@ try {
   function setMode(mode) {
     var m = $("ls-mode");
     m.setAttribute("data-mode", mode);
-    m.textContent = mode === "live" ? "Live from broadsheet serve" : isHttp ? "Server not answering · showing the saved copy" : "Offline copy · read only";
+    // Live is the normal state, so it says nothing; only a read-only copy explains itself.
+    m.textContent = mode === "live" ? "" : isHttp ? "Server not answering · showing the saved copy" : "Offline copy · read only";
+    m.hidden = mode === "live";
     $("ls-submit").disabled = mode !== "live";
     $("ls-readonly").hidden = mode === "live";
     $("ls-delete").disabled = mode !== "live";
@@ -432,10 +433,14 @@ try {
   var feedA = $("ls-feed-url");
   var feedHref = feedA.getAttribute("href") || "/podcast.xml";
   var feedAbs = /^https?:/i.test(feedHref) ? feedHref : isHttp ? location.origin + base + "/podcast.xml" : "";
-  if (feedAbs) { feedA.setAttribute("href", feedAbs); feedA.textContent = feedAbs.replace(/^https?:\/\//, ""); }
-  if (!feedAbs) {
-    $("ls-feed-copy").disabled = true;
-    $("ls-feed-hint").textContent = "Run broadsheet serve to get a feed address your phone can reach.";
+  var feedBtn = $("ls-feed-copy"), feedLabel = $("ls-feed-copy-label");
+  if (feedAbs) {
+    feedA.setAttribute("href", feedAbs);
+    feedA.textContent = feedAbs.replace(/^https?:\/\//, "");
+    feedBtn.title = "Copy " + feedAbs + " for Apple Podcasts, Overcast or Pocket Casts";
+  } else {
+    feedBtn.disabled = true;
+    feedBtn.title = "Run broadsheet serve to get a feed address your phone can reach.";
   }
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -453,11 +458,12 @@ try {
   $("ls-feed-copy").addEventListener("click", function () {
     var btn = this;
     copyText(feedAbs).then(function () {
-      btn.textContent = "Copied";
+      feedLabel.textContent = "Copied RSS";
       btn.setAttribute("data-done", "true");
-      toast("Feed address copied. Add it in your podcast app as a show by URL.");
-      setTimeout(function () { btn.textContent = "Copy RSS"; btn.removeAttribute("data-done"); }, 2200);
+      toast("In your podcast app, add a show by URL and paste.");
+      setTimeout(function () { feedLabel.textContent = "Copy RSS"; btn.removeAttribute("data-done"); }, 2200);
     }).catch(function () {
+      feedA.hidden = false;
       var r = document.createRange();
       r.selectNodeContents(feedA);
       var sel = window.getSelection();

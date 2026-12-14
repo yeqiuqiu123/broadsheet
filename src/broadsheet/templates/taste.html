@@ -37,7 +37,6 @@ try {
 
   <div class="tw-head">
     <h1 class="tw-title">Taste Wall</h1>
-    <p class="tw-lede">Screenshots, links and palettes you kept from {{TITLE}}, filed by collection and searchable by colour.</p>
     <div class="tw-head-actions">
       <button type="button" class="tw-primary" id="tw-capture-toggle" aria-expanded="false" aria-controls="tw-drawer"><span class="tw-plus" aria-hidden="true">+</span> Save find</button>
     </div>
@@ -45,7 +44,7 @@ try {
 
   <div class="tw-meta">
     <span class="tw-tally" id="tw-tally">0 finds</span>
-    <span class="tw-mode" id="tw-mode" data-mode="checking">Checking for a running server…</span>
+    <span class="tw-mode" id="tw-mode" data-mode="checking" role="status" hidden></span>
   </div>
 </header>
 
@@ -100,16 +99,16 @@ try {
   <label class="tw-search">
     <span class="tw-search-glyph" aria-hidden="true">⌕</span>
     <span class="tw-sr">Search finds</span>
-    <input type="search" id="tw-q" autocomplete="off" spellcheck="false" placeholder="Search titles, notes, links">
+    <input type="search" id="tw-q" autocomplete="off" spellcheck="false" placeholder="Search finds">
     <kbd class="tw-kbd" aria-hidden="true">/</kbd>
   </label>
   <div class="tw-colour">
-    <span class="tw-picker" title="Pick a colour">
+    <span class="tw-picker" title="Match a colour">
       <input type="color" id="tw-color" value="#1b4fd8" aria-label="Pick a colour to match">
     </span>
     <label>
       <span class="tw-sr">Hex colour</span>
-      <input class="tw-hex-input" id="tw-hex" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" placeholder="#hex match">
+      <input class="tw-hex-input" id="tw-hex" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" placeholder="#hex">
     </label>
     <span class="tw-chip" id="tw-chip" hidden>
       <span class="tw-chip-dot" id="tw-chip-dot" aria-hidden="true"></span>
@@ -1018,7 +1017,9 @@ try {
   function setMode(mode) {
     var m = $("tw-mode");
     m.setAttribute("data-mode", mode);
-    m.textContent = mode === "live" ? "Live from broadsheet serve" : isHttp ? "Server not answering · showing the saved copy" : "Offline copy · read only";
+    // Live is the normal state, so it says nothing; only a read-only copy explains itself.
+    m.textContent = mode === "live" ? "" : isHttp ? "Server not answering · showing the saved copy" : "Offline copy · read only";
+    m.hidden = mode === "live";
     $("tw-submit").disabled = mode !== "live";
   }
   renumber();
