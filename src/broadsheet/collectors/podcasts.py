@@ -48,7 +48,7 @@ def collect(cfg: BroadsheetConfig, store: BroadsheetStore) -> CollectorResult:
             errors.append(f"Invalid podcast URL for {name}")
             continue
         try:
-            xml_bytes = http_get(url, timeout=15.0)
+            xml_bytes = http_get(url, timeout=20.0, max_bytes=16_000_000)
             root = ET.fromstring(xml_bytes)
             watermark = store.get_watermark(wm_key) or ""
             newest = watermark

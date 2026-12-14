@@ -65,8 +65,13 @@ url = "https://simonwillison.net/atom/everything/"
 lane = "wire"
 
 [[sources.rss]]
-name = "Anthropic Changelog"
-url = "https://www.anthropic.com/news/rss.xml"
+name = "GitHub Changelog"
+url = "https://github.blog/changelog/feed/"
+lane = "radar"
+
+[[sources.rss]]
+name = "OpenAI News"
+url = "https://openai.com/news/rss.xml"
 lane = "radar"
 
 [[sources.rss]]
@@ -90,13 +95,13 @@ include_terms = [
 exclude_terms = ["clinical", "radiology", "agriculture", "genomics"]
 
 [[sources.youtube]]
-name = "Latent Space"
-handle = "@LatentSpaceTV"
+name = "Fireship"
+channel_id = "UCsBjURrPoezykLs9EqgamOA"
 
 [[sources.podcasts]]
-name = "Syntax"
-url = "https://feed.syntax.fm/rss"
-max_minutes = 90
+name = "The Changelog"
+url = "https://changelog.com/podcast/feed"
+max_minutes = 120
 
 [[sources.design]]
 name = "Codrops"
@@ -104,8 +109,8 @@ url = "https://tympanus.net/codrops/feed/"
 
 # Watch public changelog/pricing pages for meaningful text diffs.
 [[sources.watch_pages]]
-name = "OpenAI API Changelog"
-url = "https://platform.openai.com/docs/changelog"
+name = "SQLite Release Notes"
+url = "https://sqlite.org/changes.html"
 min_text_chars = 250
 """
 
