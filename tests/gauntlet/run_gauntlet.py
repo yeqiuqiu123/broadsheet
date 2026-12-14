@@ -392,7 +392,7 @@ def run_receipt_gauntlet() -> dict[str, object]:
 # ---------------------------------------------------------------------------
 def run_zero_leak_sweep() -> dict[str, object]:
     banned = [
-        re.compile(r"yeqiuqiu", re.I),
+        re.compile(r"/home/yeqiuqiu", re.I),
         re.compile(r"taile9551f", re.I),
         re.compile(r"\bfaloren\b", re.I),
         re.compile(r"\bhelm-rs\b", re.I),

@@ -2,6 +2,10 @@
 
 **A prompt-injection-proof, local-first morning paper & visual taste engine for Codex, Claude Code, and Gemini.**
 
+![Broadsheet Demo](https://github.com/yeqiuqiu123/broadsheet/releases/download/v0.1.0/broadsheet-demo.gif)
+
+[Watch the 1080p launch film](https://github.com/yeqiuqiu123/broadsheet/releases/download/v0.1.0/broadsheet-launch-16x9.mp4) · [Latest Release (`v0.1.0`)](https://github.com/yeqiuqiu123/broadsheet/releases/tag/v0.1.0)
+
 Broadsheet fetches, dedupes, diffs, and shrinks your daily technical, research, and design feeds deterministically in pure Python **before a model spends a single token**, synthesizes a **finishable morning edition** with your own coding agent, and publishes plain git-friendly files (`index.html`, `llms.txt`, JSON Feed 1.1 `feed.json`, `edition.md`) plus a zero-dependency local MCP server.
 
 - **Zero required runtime dependencies** — pure Python 3.11+ stdlib + one SQLite WAL database. No Docker, no Meilisearch, no SaaS lock-in.

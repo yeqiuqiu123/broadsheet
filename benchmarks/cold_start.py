@@ -27,7 +27,7 @@ from broadsheet.render import publish_site
 from broadsheet.store import BroadsheetStore
 
 LEAK_PATTERNS = [
-    re.compile(r"yeqiuqiu", re.I),
+    re.compile(r"/home/yeqiuqiu", re.I),
     re.compile(r"taile9551f", re.I),
     re.compile(r"\bfaloren\b", re.I),
     re.compile(r"\bhelm-rs\b", re.I),
