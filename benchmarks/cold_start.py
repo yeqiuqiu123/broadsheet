@@ -108,7 +108,7 @@ def count_core_loc() -> tuple[int, dict[str, int]]:
 def check_zero_leaks() -> list[str]:
     hits: list[str] = []
     for path in sorted(ROOT.rglob("*")):
-        if not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts:
+        if not path.is_file() or any(p in path.parts for p in (".git", "__pycache__", ".venv", "dist", "build")):
             continue
         if path.name == "cold_start.py" or path.name == "run_gauntlet.py":
             continue

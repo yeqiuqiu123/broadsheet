@@ -401,7 +401,7 @@ def run_zero_leak_sweep() -> dict[str, object]:
     ]
     hits: list[str] = []
     for p in sorted(ROOT.rglob("*")):
-        if not p.is_file() or ".git" in p.parts or "__pycache__" in p.parts:
+        if not p.is_file() or any(part in p.parts for part in (".git", "__pycache__", ".venv", "dist", "build")):
             continue
         if p.name in ("run_gauntlet.py", "cold_start.py"):
             continue

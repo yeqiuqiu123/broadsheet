@@ -147,8 +147,9 @@ def _synthesize_deterministic(
     radar = [
         RadarAlert(
             id=it.id, source=it.source, summary=it.title,
-            rule_matched=_match_watch_rule(it, cfg.rules) or "Watched source update",
-            url=it.url, diff_excerpt=it.summary[:240],
+            rule_matched=_match_watch_rule(it, cfg.rules),
+            url=it.url,
+            diff_excerpt=it.summary[:240] if it.coverage == "diff_verified" else _clean_excerpt(it.summary, 200),
         )
         for it in by_lane["radar"][: cfg.max_radar]
     ]

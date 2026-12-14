@@ -39,6 +39,23 @@ def _estimate_read_minutes(edition: Edition) -> int:
     return max(1, round(words / 220))
 
 
+def _human_receipt(coverage: str, detail: str = "") -> str:
+    """Translate internal coverage enums into concise human copy; omit normal full-text states."""
+    if coverage in ("", "full_text", "full_captions", "full_transcript", "visual_sheet"):
+        return ""
+    if coverage == "no_captions":
+        return "Description only"
+    if coverage == "metadata_only":
+        return "Summary only"
+    if coverage == "abstract_only":
+        return "Abstract only"
+    if coverage == "diff_verified":
+        return "Verified diff"
+    if coverage == "sampled":
+        return f"Sampled ({detail})" if detail else "Sampled transcript"
+    return coverage.replace("_", " ").capitalize()
+
+
 def _render_health_banner(edition: Edition) -> str:
     degraded = [c for c in edition.collectors if c.status in ("partial", "error")]
     if not degraded:
@@ -49,7 +66,7 @@ def _render_health_banner(edition: Edition) -> str:
         bits.append(f"<li><strong>{_esc(c.collector)}</strong> ({_esc(c.status)}){_esc(err)}</li>")
     return (
         "<aside class='health-banner' role='status'>"
-        "<p class='health-title'>Incomplete coverage on this edition</p>"
+        "<p class='health-title'>Partial feed run</p>"
         f"<ul>{''.join(bits)}</ul>"
         "</aside>"
     )
@@ -90,9 +107,11 @@ def _render_sections(edition: Edition) -> str:
             )
             rule_html = f"<span class='rule-pill'>{_esc(s.rule_matched)}</span>" if s.rule_matched else ""
             breaks_html = f"<p class='breaks-if'><strong>Breaks if:</strong> {_esc(s.breaks_if)}</p>" if s.breaks_if else ""
+            receipt_label = _human_receipt(s.coverage)
+            receipt_html = f"<span class='receipt'>{_esc(receipt_label)}</span>" if receipt_label else ""
             rows.append(
                 "<article class='shift-item'>"
-                f"<span class='shift-index'>S{idx}</span>"
+                f"<span class='shift-index'>{idx:02d}</span>"
                 "<div class='shift-content'>"
                 f"<h3 class='shift-headline'>{head_html}</h3>"
                 f"<p class='shift-summary'>{_esc(s.summary)}</p>"
@@ -100,7 +119,7 @@ def _render_sections(edition: Edition) -> str:
                 "<div class='shift-meta'>"
                 f"{rule_html}"
                 f"<span>{_esc(s.source)}</span>"
-                f"<span class='receipt'>{_esc(s.coverage)}</span>"
+                f"{receipt_html}"
                 "</div>"
                 "</div>"
                 "</article>"
@@ -116,11 +135,12 @@ def _render_sections(edition: Edition) -> str:
                 else _esc(d.title)
             )
             bullets = "".join(f"<li>{_esc(t)}</li>" for t in d.takeaways)
-            receipt = f"{d.coverage} · {d.coverage_detail}" if d.coverage_detail else d.coverage
+            receipt_label = _human_receipt(d.coverage, d.coverage_detail)
+            receipt_html = f" &middot; <span class='receipt'>{_esc(receipt_label)}</span>" if receipt_label else ""
             rows.append(
                 "<article class='deep-item'>"
                 f"<h3 class='deep-title'>{title_html}</h3>"
-                f"<div class='deep-source'><span>{_esc(d.source)}</span> &middot; <span class='receipt'>{_esc(receipt)}</span></div>"
+                f"<div class='deep-source'><span>{_esc(d.source)}</span>{receipt_html}</div>"
                 f"<ul class='deep-takeaways'>{bullets}</ul>"
                 "</article>"
             )
@@ -135,7 +155,12 @@ def _render_sections(edition: Edition) -> str:
                 else _esc(r.summary)
             )
             rule_html = f"<span class='rule-pill'>{_esc(r.rule_matched)}</span>" if r.rule_matched else ""
-            diff_html = f"<pre class='radar-diff'>{_esc(r.diff_excerpt)}</pre>" if r.diff_excerpt else ""
+            if r.diff_excerpt and any(ln.startswith(("+", "-")) for ln in r.diff_excerpt.splitlines()):
+                diff_html = f"<pre class='radar-diff'>{_esc(r.diff_excerpt)}</pre>"
+            elif r.diff_excerpt:
+                diff_html = f"<p class='radar-note'>{_esc(r.diff_excerpt)}</p>"
+            else:
+                diff_html = ""
             rows.append(
                 "<article class='radar-item'>"
                 f"<div class='radar-source'><strong>{_esc(r.source)}</strong>{rule_html}</div>"
@@ -163,12 +188,13 @@ def _render_sections(edition: Edition) -> str:
                 for hx in t.palette_hex[:5]
             )
             swatch_html = f"<ul class='swatch-strip'>{swatches}</ul>" if swatches else ""
-            sim_html = f"<p class='taste-similar'>Similar to saved find: {_esc(t.similar_to)}</p>" if t.similar_to else ""
+            sim_html = f"<p class='taste-similar'>Matches saved find: {_esc(t.similar_to)}</p>" if t.similar_to else ""
+            tech_html = f"<p class='taste-technique'>{_esc(t.technique)}</p>" if t.technique else ""
             cards.append(
                 "<article class='taste-card'>"
                 f"{thumb}"
                 f"<h3 class='taste-title'>{title_html}</h3>"
-                f"<p class='taste-technique'>{_esc(t.technique)}</p>"
+                f"{tech_html}"
                 f"<p class='taste-note'>{_esc(t.note)}</p>"
                 f"{sim_html}"
                 f"{swatch_html}"

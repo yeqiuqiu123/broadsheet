@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f6f4ef">
+<meta name="theme-color" content="#fbfbf9">
 <title>{{TITLE}} · {{EDITION_DATE_HUMAN}}</title>
 <link rel="alternate" type="application/feed+json" href="feed.json">
 <link rel="alternate" type="text/plain" href="llms.txt">
@@ -23,7 +23,6 @@ try {
 
 <header class="masthead">
   <div class="masthead-bar">
-    <p class="read-state" aria-live="polite"><span class="read-dot" aria-hidden="true"></span><span class="read-label">Reading</span></p>
     <div class="theme-switch" role="group" aria-label="Colour theme">
       <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
       <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
@@ -45,7 +44,7 @@ try {
 </main>
 
 <footer class="end-card" aria-labelledby="end-title">
-  <div class="end-progress" aria-hidden="true"><span class="end-line"></span><span class="end-mark"></span></div>
+  <div class="end-progress"><span class="end-line" aria-hidden="true"></span><span class="end-mark" aria-hidden="true"></span><span class="end-state" aria-live="polite"></span></div>
   <p class="end-folio"><time datetime="{{EDITION_DATE_ISO}}">{{EDITION_DATE_ISO}}</time></p>
   <h2 id="end-title" class="end-title">End of Today’s Edition</h2>
   <blockquote class="end-quote">{{END_QUOTE}}</blockquote>
@@ -61,7 +60,7 @@ try {
   var root = document.documentElement;
   var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-theme-set]"));
   var themeMeta = document.querySelector('meta[name="theme-color"]');
-  var label = document.querySelector(".read-label");
+  var mark = document.querySelector(".end-state");
   var card = document.querySelector(".end-card");
   var readKey = "broadsheet-read-" + root.getAttribute("data-edition");
   function store(key, value) {
@@ -82,7 +81,7 @@ try {
   apply(root.getAttribute("data-theme") || "auto");
   var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
   if (mq && mq.addEventListener) mq.addEventListener("change", function () { apply(root.getAttribute("data-theme") || "auto"); });
-  function complete() { root.setAttribute("data-read", "complete"); if (label) label.textContent = "Completed"; store(readKey, "1"); }
+  function complete() { root.setAttribute("data-read", "complete"); if (mark) mark.textContent = "Read"; store(readKey, "1"); }
   if (root.getAttribute("data-read") === "complete") complete();
   else if (card && "IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (entries) {
