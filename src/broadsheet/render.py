@@ -120,7 +120,7 @@ def _render_sections(edition: Edition) -> str:
             rows.append(
                 "<article class='deep-item'>"
                 f"<h3 class='deep-title'>{title_html}</h3>"
-                f"<div class='deep-source'><span>{_esc(d.source)}</span><span class='receipt'>{_esc(receipt)}</span></div>"
+                f"<div class='deep-source'><span>{_esc(d.source)}</span> &middot; <span class='receipt'>{_esc(receipt)}</span></div>"
                 f"<ul class='deep-takeaways'>{bullets}</ul>"
                 "</article>"
             )

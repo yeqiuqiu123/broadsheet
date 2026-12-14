@@ -68,6 +68,19 @@ def build_fenced_brief(
     return "\n".join(lines) + "\n"
 
 
+MD_HEAD_RE = re.compile(r"(?m)^#{1,6}\s*")
+MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+
+
+def _clean_excerpt(text: str, limit: int = 240) -> str:
+    s = MD_LINK_RE.sub(r"\1", MD_HEAD_RE.sub("", text or ""))
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) <= limit:
+        return s
+    cut = s[:limit].rsplit(" ", 1)[0].rstrip(",;:-")
+    return (cut or s[:limit]) + "…"
+
+
 def _match_watch_rule(item: RawItem, rules: list[WatchRule]) -> str:
     if item.coverage == "diff_verified":
         for r in rules:
@@ -148,7 +161,7 @@ def _synthesize_deterministic(
     )
     shifts = [
         ShiftItem(
-            id=it.id, headline=it.title, summary=(it.summary or it.title)[:260],
+            id=it.id, headline=it.title, summary=_clean_excerpt(it.summary or it.title, 240),
             rule_matched=_match_watch_rule(it, cfg.rules), url=it.url, source=it.source, coverage=it.coverage,
         )
         for _, it in cands[: cfg.max_shifts]
@@ -157,11 +170,11 @@ def _synthesize_deterministic(
 
     deep_reads: list[DeepRead] = []
     for it in by_lane["deep"][: cfg.max_deep]:
-        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", it.summary or it.body) if len(s.strip()) > 20]
+        sents = [_clean_excerpt(s, 200) for s in re.split(r"(?<=[.!?])\s+", it.summary or it.body) if len(s.strip()) > 20]
         deep_reads.append(
             DeepRead(
                 id=it.id, title=it.title, source=it.source, url=it.url,
-                takeaways=sents[:3] or [it.summary[:220] or it.title],
+                takeaways=sents[:3] or [_clean_excerpt(it.summary or it.title, 200)],
                 coverage=it.coverage, coverage_detail=it.coverage_detail,
             )
         )
@@ -169,7 +182,7 @@ def _synthesize_deterministic(
 
     taste = [
         TastePick(
-            id=it.id, title=it.title, url=it.url, technique=it.source, note=it.summary[:180],
+            id=it.id, title=it.title, url=it.url, technique=it.source, note=_clean_excerpt(it.summary, 160),
             image_url=it.image_url, palette_hex=list(it.palette_hex), similar_to=str(it.meta.get("similar_to") or ""),
         )
         for it in by_lane["design"][: cfg.max_taste]
@@ -178,7 +191,7 @@ def _synthesize_deterministic(
 
     tags = {"arxiv": "Papers", "github": "Tools", "rss": "Industry", "design": "Design"}
     wire = [
-        WireItem(id=it.id, tag=tags.get(it.collector, "Wire"), headline=it.title, detail=it.summary[:220], url=it.url, source=it.source, coverage=it.coverage)
+        WireItem(id=it.id, tag=tags.get(it.collector, "Wire"), headline=it.title, detail=_clean_excerpt(it.summary, 200), url=it.url, source=it.source, coverage=it.coverage)
         for it in items if it.id not in used
     ][: cfg.max_wire]
     return _finalize_edition(cfg, edition_date, len(items), shifts, deep_reads, radar, taste, wire, echoes, collectors)
