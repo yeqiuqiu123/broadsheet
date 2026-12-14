@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" data-edition="{{EDITION_DATE_ISO}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f4ef">
+<title>{{TITLE}} · {{EDITION_DATE_HUMAN}}</title>
+<link rel="alternate" type="application/feed+json" href="feed.json">
+<link rel="alternate" type="text/plain" href="llms.txt">
+<script>
+try {
+  var bsTheme = localStorage.getItem("broadsheet-theme");
+  if (bsTheme === "light" || bsTheme === "dark") document.documentElement.setAttribute("data-theme", bsTheme);
+  if (localStorage.getItem("broadsheet-read-" + document.documentElement.getAttribute("data-edition"))) document.documentElement.setAttribute("data-read", "complete");
+} catch (e) {}
+</script>
+<style>{{INLINE_CSS}}</style>
+</head>
+<body>
+<a class="skip-link" href="#edition">Skip to the edition</a>
+<div class="page">
+
+<header class="masthead">
+  <div class="masthead-bar">
+    <p class="read-state" aria-live="polite"><span class="read-dot" aria-hidden="true"></span><span class="read-label">Reading</span></p>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-set="auto" aria-pressed="true">Auto</button>
+    </div>
+  </div>
+  <h1 class="masthead-title">{{TITLE}}</h1>
+  <p class="masthead-subtitle">{{SUBTITLE}}</p>
+  <div class="masthead-meta">
+    <time class="edition-date" datetime="{{EDITION_DATE_ISO}}">{{EDITION_DATE_HUMAN}}</time>
+    <p class="edition-meta">{{EDITION_META}}</p>
+  </div>
+</header>
+
+{{COLLECTOR_HEALTH_BANNER}}
+
+<main id="edition" class="edition">
+{{QUIET_OR_BODY_HTML}}
+</main>
+
+<footer class="end-card" aria-labelledby="end-title">
+  <div class="end-progress" aria-hidden="true"><span class="end-line"></span><span class="end-mark"></span></div>
+  <p class="end-folio"><time datetime="{{EDITION_DATE_ISO}}">{{EDITION_DATE_ISO}}</time></p>
+  <h2 id="end-title" class="end-title">End of Today’s Edition</h2>
+  <blockquote class="end-quote">{{END_QUOTE}}</blockquote>
+  <div class="end-foot">
+    <nav class="archive-links" aria-label="Earlier editions">{{ARCHIVE_LINKS_HTML}}</nav>
+    <p class="end-links"><a href="llms.txt">llms.txt</a><a href="feed.json">feed.json</a></p>
+  </div>
+</footer>
+
+</div>
+<script>
+(function () {
+  var root = document.documentElement;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-theme-set]"));
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  var label = document.querySelector(".read-label");
+  var card = document.querySelector(".end-card");
+  var readKey = "broadsheet-read-" + root.getAttribute("data-edition");
+  function store(key, value) {
+    try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {}
+  }
+  function apply(mode) {
+    if (mode === "light" || mode === "dark") root.setAttribute("data-theme", mode); else root.removeAttribute("data-theme");
+    buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-set") === mode)); });
+    if (themeMeta) themeMeta.setAttribute("content", getComputedStyle(document.body).backgroundColor);
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var mode = b.getAttribute("data-theme-set");
+      store("broadsheet-theme", mode === "auto" ? null : mode);
+      apply(mode);
+    });
+  });
+  apply(root.getAttribute("data-theme") || "auto");
+  var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq && mq.addEventListener) mq.addEventListener("change", function () { apply(root.getAttribute("data-theme") || "auto"); });
+  function complete() { root.setAttribute("data-read", "complete"); if (label) label.textContent = "Completed"; store(readKey, "1"); }
+  if (root.getAttribute("data-read") === "complete") complete();
+  else if (card && "IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      if (entries.some(function (e) { return e.isIntersecting; })) { complete(); io.disconnect(); }
+    }, { threshold: 0.35 });
+    io.observe(card);
+  }
+})();
+</script>
+</body>
+</html>
