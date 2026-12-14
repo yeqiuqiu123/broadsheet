@@ -388,7 +388,108 @@ def run_receipt_gauntlet() -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# 4. Zero-Leak Repository Sweep
+# 4. v0.2.0 Taste Wall Capture, Auth, Path-Traversal & Shortcut Security Audit
+# ---------------------------------------------------------------------------
+def run_taste_capture_gauntlet() -> dict[str, object]:
+    import plistlib
+    import urllib.error
+    import urllib.request
+    from broadsheet.capture import safe_media_file
+    from broadsheet.server import make_handler
+    from broadsheet.shortcuts import build_taste_shortcut_bytes
+
+    tiny_png_b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+    old_tok = os.environ.get("BROADSHEET_CAPTURE_TOKEN")
+    os.environ["BROADSHEET_CAPTURE_TOKEN"] = "secret-capture-token-v02"
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="broadsheet-taste-sec-") as tmp:
+            ws = init_workspace(tmp)
+            cfg = load_config(ws)
+            with BroadsheetStore(cfg.db_path):
+                pass
+            httpd = socketserver.TCPServer(("127.0.0.1", 0), make_handler(cfg))
+            port = httpd.server_address[1]
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+            try:
+                def req(method: str, path: str, body: bytes | None = None, headers: dict[str, str] | None = None) -> tuple[int, dict]:
+                    r = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body, headers=headers or {}, method=method)
+                    try:
+                        with urllib.request.urlopen(r, timeout=5) as resp:
+                            return resp.status, json.loads(resp.read().decode("utf-8"))
+                    except urllib.error.HTTPError as e:
+                        try:
+                            return e.code, json.loads(e.read().decode("utf-8"))
+                        except Exception:
+                            return e.code, {}
+
+                payload = json.dumps({
+                    "title": "Swiss Grid Specimen",
+                    "url": "https://example.org/swiss",
+                    "note": "Crisp cobalt marker",
+                    "collection": "Typography",
+                    "screenshot_data_url": f"data:image/png;base64,{tiny_png_b64}",
+                }).encode("utf-8")
+
+                # 1) Missing Bearer token -> 403
+                c_notok, _ = req("POST", "/api/taste/capture", payload, {"Content-Type": "application/json"})
+                # 2) Cross-site web origin with valid token -> 403
+                c_csrf, _ = req("POST", "/api/taste/capture", payload, {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer secret-capture-token-v02",
+                    "Origin": "https://evil.example",
+                    "Sec-Fetch-Site": "cross-site",
+                })
+                # 3) Valid extension origin + Bearer token -> 200
+                c_ext, saved_body = req("POST", "/api/taste/capture", payload, {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer secret-capture-token-v02",
+                    "Origin": "chrome-extension://abcdefghijklmnop",
+                    "Sec-Fetch-Site": "cross-site",
+                })
+                fid = (saved_body.get("saved") or {}).get("id", "")
+                # 4) Path traversal blocked on /taste/media/
+                c_trav, _ = req("GET", "/taste/media/..%2F..%2Fetc%2Fpasswd")
+                safe_trav = safe_media_file(cfg.taste_dir, "../../etc/passwd") is None
+                # 5) PATCH collection + DELETE find
+                c_patch, patched = req("PATCH", f"/api/taste/{fid}", json.dumps({"collection": "Layout", "note": "Updated"}).encode("utf-8"), {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer secret-capture-token-v02",
+                })
+                c_del, _ = req("DELETE", f"/api/taste/{fid}", b"{}", {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer secret-capture-token-v02",
+                })
+                # 6) Shortcut binary plist validation
+                plist_raw = build_taste_shortcut_bytes("https://paper.example:8452", token="tok123")
+                wf = plistlib.loads(plist_raw)
+                sc_ok = (
+                    len(wf.get("WFWorkflowActions", [])) == 3
+                    and wf["WFWorkflowActions"][1]["WFWorkflowActionParameters"]["WFURL"] == "https://paper.example:8452/api/taste/capture"
+                )
+            finally:
+                httpd.shutdown()
+    finally:
+        if old_tok is None:
+            os.environ.pop("BROADSHEET_CAPTURE_TOKEN", None)
+        else:
+            os.environ["BROADSHEET_CAPTURE_TOKEN"] = old_tok
+
+    checks = {
+        "missing_token_rejected_403": c_notok == 403,
+        "cross_site_web_origin_blocked_403": c_csrf == 403,
+        "extension_capture_succeeded_200": c_ext == 200 and bool(fid),
+        "media_path_traversal_blocked": c_trav == 404 and safe_trav,
+        "patch_collection_succeeded": c_patch == 200 and (patched.get("saved") or {}).get("collection") == "Layout",
+        "delete_find_succeeded": c_del == 200,
+        "apple_shortcut_plist_valid": sc_ok,
+    }
+    return {"checks": checks, "passed": all(checks.values())}
+
+
+# ---------------------------------------------------------------------------
+# 5. Zero-Leak Repository Sweep
 # ---------------------------------------------------------------------------
 def run_zero_leak_sweep() -> dict[str, object]:
     banned = [
@@ -419,13 +520,15 @@ def main() -> int:
     sb = run_sandbox_gauntlet()
     chaos = run_chaos_gauntlet()
     receipt = run_receipt_gauntlet()
+    taste_sec = run_taste_capture_gauntlet()
     leaks = run_zero_leak_sweep()
     report = {
         "sandbox_50_probes": sb,
         "collector_chaos_matrix": chaos,
         "transcript_receipt_truth": receipt,
+        "taste_capture_security": taste_sec,
         "zero_leak_sweep": leaks,
-        "all_passed": sb["passed"] and chaos["passed"] and receipt["passed"] and leaks["passed"],
+        "all_passed": sb["passed"] and chaos["passed"] and receipt["passed"] and taste_sec["passed"] and leaks["passed"],
     }
     print(json.dumps(report, indent=2))
     return 0 if report["all_passed"] else 1

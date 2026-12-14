@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "broadsheet"
-version = "0.1.0"
+version = "0.2.0"
 description = "Prompt-injection-proof, local-first morning briefing and visual taste engine for Codex, Claude Code, and Gemini."
 readme = "README.md"
 license = { text = "MIT" }

@@ -41,6 +41,21 @@ broadsheet --dir ./my-paper run --runner openai-http  # Any OpenAI-compatible en
 broadsheet --dir ./my-paper run --runner deterministic # Offline zero-LLM compiler
 ```
 
+## Taste Wall, Browser Extension & iPhone Shortcuts (`v0.2.0`)
+
+Open `http://127.0.0.1:8452/taste` (or `./my-paper/site/taste.html` offline) to browse your visual Taste Wall, filter by collection or perceptual CIE-Lab hex color, paste/drop screenshots, and inspect finds in a keyboard lightbox.
+
+- **Chrome / Brave Extension:** Load `extensions/chromium/` as an unpacked extension (`chrome://extensions` -> Developer Mode -> Load unpacked) and press `Alt+Shift+T` on any site to capture a tab screenshot, note, and collection straight to Broadsheet.
+- **iPhone Share Sheet & macOS Quick Action:** Generate a ready-to-sign Apple Shortcut pointing at your Broadsheet host:
+
+```bash
+broadsheet --dir ./my-paper shortcut --url https://your-broadsheet-host:8452
+# On macOS, sign for iOS sharing:
+shortcuts sign --mode anyone --input Broadsheet-Taste-unsigned.shortcut --output Broadsheet-Taste.shortcut
+```
+
+Set `BROADSHEET_CAPTURE_TOKEN` in your environment to require Bearer authentication on remote capture requests.
+
 ## Connect to Codex / Claude Code / Gemini via MCP
 
 ```json

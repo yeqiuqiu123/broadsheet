@@ -9,6 +9,7 @@ from datetime import date
 
 from . import __version__
 from .agent import compile_edition
+from .capture import capture_url_screenshot, save_image_bytes
 from .collectors import run_all_collectors
 from .config import init_workspace, load_config
 from .mcp_server import run_stdio_mcp
@@ -16,6 +17,7 @@ from .render import publish_site
 from .sandbox import detect_sandbox_backend
 from .schema import stable_item_id
 from .server import serve_forever
+from .shortcuts import write_taste_shortcut
 from .store import BroadsheetStore
 
 
@@ -103,14 +105,29 @@ def cmd_search(args: argparse.Namespace) -> int:
 def cmd_taste(args: argparse.Namespace) -> int:
     cfg = load_config(args.dir)
     if args.taste_cmd == "save":
+        fid = stable_item_id("taste", args.url, args.title)
+        palette = [c.strip() for c in (args.palette or "").split(",") if c.strip()]
+        media_fname = ""
+        if args.image:
+            from pathlib import Path
+
+            img_path = Path(args.image).expanduser()
+            media_fname, pal = save_image_bytes(cfg.taste_dir, fid, img_path.read_bytes(), ext_hint=img_path.suffix)
+            palette = palette or pal
+        elif args.screenshot:
+            media_fname, pal = capture_url_screenshot(cfg.taste_dir, fid, args.url)
+            palette = palette or pal
         with BroadsheetStore(cfg.db_path) as store:
             saved = store.save_taste_find(
-                find_id=stable_item_id("taste", args.url, args.title),
+                find_id=fid,
                 title=args.title,
                 url=args.url,
                 note=args.note or "",
                 technique=args.technique or "",
-                palette_hex=[c.strip() for c in (args.palette or "").split(",") if c.strip()],
+                collection=args.collection or "",
+                media_path=media_fname,
+                image_url=f"/taste/media/{media_fname}" if media_fname else "",
+                palette_hex=palette,
             )
         print(json.dumps(saved, indent=2, ensure_ascii=False))
         return 0
@@ -121,10 +138,23 @@ def cmd_taste(args: argparse.Namespace) -> int:
             elif args.query:
                 hits = store.search(args.query, kind_prefix="taste", limit=args.limit)
             else:
-                hits = store.list_taste_finds(limit=args.limit)
+                hits = store.list_taste_finds(limit=args.limit, collection=args.collection or "")
         print(json.dumps(hits, indent=2, ensure_ascii=False))
         return 0
     return 2
+
+
+def cmd_shortcut(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    cfg = load_config(args.dir)
+    base_url = args.url or f"http://{cfg.server_host}:{cfg.server_port}"
+    out = Path(args.out).expanduser() if args.out else (cfg.workspace / "Broadsheet-Taste-unsigned.shortcut")
+    written = write_taste_shortcut(out, base_url=base_url, name=args.name, token=args.token or "")
+    print(f"Wrote unsigned Apple Shortcut: {written}")
+    print("Sign on macOS for iPhone Share Sheet:")
+    print(f"  shortcuts sign --mode anyone --input {written} --output {written.with_name('Broadsheet-Taste.shortcut')}")
+    return 0
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -197,12 +227,23 @@ def build_parser() -> argparse.ArgumentParser:
     tsave.add_argument("url")
     tsave.add_argument("--note", default="")
     tsave.add_argument("--technique", default="")
+    tsave.add_argument("--collection", default="", help="Optional collection name (e.g. Typography, Motion)")
+    tsave.add_argument("--image", default="", help="Local image file to copy into Taste media + extract palette")
+    tsave.add_argument("--screenshot", action="store_true", help="Auto-capture 1440px Chromium screenshot of URL")
     tsave.add_argument("--palette", default="", help="Comma-separated #rrggbb hex codes")
-    tfind = tsub.add_parser("find", help="Search Taste finds by text or perceptual hex color")
+    tfind = tsub.add_parser("find", help="Search Taste finds by text, collection, or perceptual hex color")
     tfind.add_argument("query", nargs="?", default="")
     tfind.add_argument("--hex", default="", help="Match visually similar palettes to #rrggbb")
+    tfind.add_argument("--collection", default="", help="Filter by collection name")
     tfind.add_argument("--limit", type=int, default=8)
     p_taste.set_defaults(func=cmd_taste)
+
+    p_sc = sub.add_parser("shortcut", help="Generate an Apple Shortcut (.shortcut) for iPhone Share Sheet & macOS")
+    p_sc.add_argument("--url", default="", help="Base URL of your Broadsheet server (e.g. https://host:8452)")
+    p_sc.add_argument("--name", default="Save to Broadsheet", help="Shortcut display name")
+    p_sc.add_argument("--token", default="", help="Optional Bearer token if BROADSHEET_CAPTURE_TOKEN is set")
+    p_sc.add_argument("--out", default="", help="Output path (default: <workspace>/Broadsheet-Taste-unsigned.shortcut)")
+    p_sc.set_defaults(func=cmd_shortcut)
 
     p_status = sub.add_parser("status", help="Show sandbox capability and recent collector health")
     p_status.set_defaults(func=cmd_status)

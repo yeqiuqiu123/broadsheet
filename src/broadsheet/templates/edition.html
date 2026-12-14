@@ -15,7 +15,14 @@ try {
   if (localStorage.getItem("broadsheet-read-" + document.documentElement.getAttribute("data-edition"))) document.documentElement.setAttribute("data-read", "complete");
 } catch (e) {}
 </script>
-<style>{{INLINE_CSS}}</style>
+<style>{{INLINE_CSS}}
+.masthead-bar .site-nav { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; margin-right: auto; font: 500 0.6875rem/1 var(--mono); letter-spacing: 0.02em; }
+.site-nav a { display: inline-flex; align-items: center; min-height: 28px; color: var(--muted); text-decoration: none; }
+.site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--ink); }
+.site-nav-sep { color: var(--hairline-strong); }
+@media (pointer: coarse) { .site-nav a { min-height: 36px; } }
+@media print { .site-nav { display: none; } }
+</style>
 </head>
 <body>
 <a class="skip-link" href="#edition">Skip to the edition</a>
@@ -23,6 +30,11 @@ try {
 
 <header class="masthead">
   <div class="masthead-bar">
+    <nav class="site-nav" aria-label="Broadsheet">
+      <a href="index.html" data-site-root aria-current="page">Edition</a>
+      <span class="site-nav-sep" aria-hidden="true">·</span>
+      <a href="taste.html" data-site-root>Taste</a>
+    </nav>
     <div class="theme-switch" role="group" aria-label="Colour theme">
       <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
       <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
@@ -63,6 +75,9 @@ try {
   var mark = document.querySelector(".end-state");
   var card = document.querySelector(".end-card");
   var readKey = "broadsheet-read-" + root.getAttribute("data-edition");
+  if (/\/editions\/[^/]*$/.test(location.pathname)) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-site-root]"), function (a) { a.setAttribute("href", "../" + a.getAttribute("href")); });
+  }
   function store(key, value) {
     try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {}
   }

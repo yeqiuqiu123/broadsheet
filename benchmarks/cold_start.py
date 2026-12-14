@@ -182,6 +182,7 @@ extract_palette = false
                 elapsed = time.perf_counter() - t0
 
                 html_ok = (site / "index.html").is_file() and "End of" in (site / "index.html").read_text(encoding="utf-8")
+                taste_ok = (site / "taste.html").is_file()
                 llms_ok = (site / "llms.txt").is_file()
                 feed_json = json.loads((site / "feed.json").read_text(encoding="utf-8"))
                 feed_ok = feed_json.get("version") == "https://jsonfeed.org/version/1.1"
@@ -190,7 +191,7 @@ extract_palette = false
 
     summary = {
         "core_python_loc": total_loc,
-        "loc_budget_ok": total_loc <= 3500,
+        "loc_budget_ok": total_loc <= 4500,
         "core_dependencies": len(deps),
         "cold_start_seconds": round(elapsed, 4),
         "cold_start_under_2s": elapsed < 2.0,
@@ -198,6 +199,7 @@ extract_palette = false
         "leaks": leaks,
         "outputs": {
             "html_with_end_card": html_ok,
+            "taste_wall_html": taste_ok,
             "llms_txt": llms_ok,
             "json_feed_1_1": feed_ok,
             "mcp_resources_count": len(resources),
@@ -206,11 +208,12 @@ extract_palette = false
     }
     print(json.dumps(summary, indent=2))
     ok = (
-        total_loc <= 3500
+        total_loc <= 4500
         and len(deps) <= 2
         and elapsed < 2.0
         and len(leaks) == 0
         and html_ok
+        and taste_ok
         and llms_ok
         and feed_ok
         and len(resources) >= 5

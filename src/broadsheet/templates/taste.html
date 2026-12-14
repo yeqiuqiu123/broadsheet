@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf9">
+<link rel="icon" href="data:,">
+<title>{{TITLE}} · Taste Wall</title>
+<script>
+try {
+  var bsTheme = localStorage.getItem("broadsheet-theme");
+  if (bsTheme === "light" || bsTheme === "dark") document.documentElement.setAttribute("data-theme", bsTheme);
+} catch (e) {}
+</script>
+<style>{{INLINE_CSS}}</style>
+</head>
+<body>
+<a class="skip-link" href="#wall">Skip to the wall</a>
+<div class="page">
+
+<header class="tw-masthead">
+  <div class="masthead-bar">
+    <nav class="site-nav" aria-label="Broadsheet">
+      <a href="index.html" data-site-root>Edition</a>
+      <span class="site-nav-sep" aria-hidden="true">·</span>
+      <a href="taste.html" data-site-root aria-current="page">Taste</a>
+    </nav>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-set="auto" aria-pressed="true">Auto</button>
+    </div>
+  </div>
+
+  <div class="tw-head">
+    <h1 class="tw-title">Taste Wall</h1>
+    <p class="tw-lede">Screenshots, links and palettes you kept from {{TITLE}}, filed by collection and searchable by colour.</p>
+    <div class="tw-head-actions">
+      <button type="button" class="tw-primary" id="tw-capture-toggle" aria-expanded="false" aria-controls="tw-drawer"><span class="tw-plus" aria-hidden="true">+</span> Save find</button>
+    </div>
+  </div>
+
+  <div class="tw-meta">
+    <span class="tw-tally" id="tw-tally">0 finds</span>
+    <span class="tw-mode" id="tw-mode" data-mode="checking">Checking for a running server…</span>
+  </div>
+</header>
+
+<section class="tw-drawer" id="tw-drawer" data-open="false" aria-label="Save a find">
+  <div class="tw-drawer-inner">
+    <form class="tw-capture" id="tw-capture" novalidate>
+      <div class="tw-drop" id="tw-drop" data-has-image="false">
+        <div class="tw-drop-copy" id="tw-drop-copy">
+          <p class="tw-drop-title">Drop or paste a screenshot</p>
+          <p class="tw-drop-hint">Drag an image here, press <span id="tw-paste-key">Ctrl+V</span> anywhere on the page, or <button type="button" class="tw-drop-pick" id="tw-pick">choose a file</button>.</p>
+        </div>
+        <img class="tw-drop-preview" id="tw-drop-preview" alt="Screenshot to save" hidden>
+        <button type="button" class="tw-drop-clear" id="tw-drop-clear" hidden>Remove</button>
+        <input type="file" id="tw-file" accept="image/*" hidden>
+      </div>
+      <div class="tw-fields">
+        <label class="tw-field tw-field--wide">
+          <span class="tw-label">Link</span>
+          <input class="tw-input" id="tw-f-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://">
+        </label>
+        <label class="tw-field">
+          <span class="tw-label">Title</span>
+          <input class="tw-input" id="tw-f-title" name="title" type="text" autocomplete="off" placeholder="What is it?">
+        </label>
+        <label class="tw-field">
+          <span class="tw-label">Collection</span>
+          <input class="tw-input" id="tw-f-collection" name="collection" type="text" autocomplete="off" list="tw-collection-list" placeholder="Unsorted">
+        </label>
+        <label class="tw-field tw-field--wide">
+          <span class="tw-label">Note</span>
+          <textarea class="tw-textarea" id="tw-f-note" name="note" rows="2" placeholder="Why it stopped you"></textarea>
+        </label>
+        <label class="tw-field tw-field--wide">
+          <span class="tw-label">Palette <span aria-hidden="true">·</span> optional</span>
+          <input class="tw-input" id="tw-f-palette" name="palette" type="text" autocomplete="off" spellcheck="false" placeholder="#1b4fd8 #f2efe6 — read from the image if left blank">
+        </label>
+        <label class="tw-check tw-field--wide" id="tw-auto-wrap" hidden>
+          <input type="checkbox" id="tw-f-auto" checked>
+          <span>No screenshot? Capture the page at this link for me (takes up to 20 seconds).</span>
+        </label>
+        <div class="tw-form-foot tw-field--wide">
+          <button type="submit" class="tw-primary" id="tw-submit">Save to wall</button>
+          <button type="button" class="tw-quiet-btn" id="tw-cancel">Cancel</button>
+          <p class="tw-status" id="tw-capture-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<div class="tw-filters" role="search">
+  <label class="tw-search">
+    <span class="tw-search-glyph" aria-hidden="true">⌕</span>
+    <span class="tw-sr">Search finds</span>
+    <input type="search" id="tw-q" autocomplete="off" spellcheck="false" placeholder="Search titles, notes, links">
+    <kbd class="tw-kbd" aria-hidden="true">/</kbd>
+  </label>
+  <div class="tw-colour">
+    <span class="tw-picker" title="Pick a colour">
+      <input type="color" id="tw-color" value="#1b4fd8" aria-label="Pick a colour to match">
+    </span>
+    <label>
+      <span class="tw-sr">Hex colour</span>
+      <input class="tw-hex-input" id="tw-hex" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="7" placeholder="#hex match">
+    </label>
+    <span class="tw-chip" id="tw-chip" hidden>
+      <span class="tw-chip-dot" id="tw-chip-dot" aria-hidden="true"></span>
+      <span id="tw-chip-label"></span>
+      <button type="button" class="tw-chip-x" id="tw-chip-x" aria-label="Clear colour filter">×</button>
+    </span>
+  </div>
+</div>
+
+<div class="tw-tabs-wrap">
+  <div class="tw-tabs" id="tw-tabs" role="group" aria-label="Collections"></div>
+</div>
+
+<p class="tw-result-line" id="tw-result-line" aria-live="polite"></p>
+
+<main id="wall" class="tw-wall" tabindex="-1">
+  <ul class="tw-grid" id="tw-grid" aria-label="Finds"></ul>
+  <div class="tw-none" id="tw-none" hidden>
+    <h2 class="tw-none-title">Nothing on the wall matches.</h2>
+    <p class="tw-none-body" id="tw-none-body"></p>
+    <button type="button" class="tw-quiet-btn" id="tw-none-clear">Clear filters</button>
+  </div>
+  <section class="tw-empty" id="tw-empty" hidden aria-labelledby="tw-empty-title">
+    <button type="button" class="tw-empty-plate" id="tw-empty-plate">
+      <span><strong>Plate 001</strong>Drop or paste a screenshot anywhere on this page to start the wall.</span>
+    </button>
+    <div>
+      <h2 class="tw-empty-title" id="tw-empty-title">The wall is empty. Keep the first thing that stops you.</h2>
+      <p class="tw-empty-body">Every find keeps its picture, link, note and palette, so you can search it later by words or by colour. Three ways to add one:</p>
+      <ol class="tw-paths">
+        <li><span class="tw-path-title">Drop or paste it here</span><span class="tw-path-body">Drag a screenshot onto this page or press <kbd class="tw-paste-key">Ctrl+V</kbd>. Paste a link instead and Broadsheet captures the page for you.</span></li>
+        <li><span class="tw-path-title">From Chrome or Brave</span><span class="tw-path-body">With the Broadsheet extension installed, press <kbd>Alt+Shift+T</kbd> on any page to save it to the wall.</span></li>
+        <li><span class="tw-path-title">From your iPhone</span><span class="tw-path-body">Run <code>broadsheet shortcut</code> once, add the shortcut, then share any screenshot or link to it.</span></li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer class="tw-foot">
+  <span>{{TITLE}} · Taste Wall</span>
+  <span><a href="index.html" data-site-root>Back to today’s edition</a></span>
+</footer>
+
+</div>
+
+<datalist id="tw-collection-list"></datalist>
+
+<dialog class="tw-lightbox" id="tw-lightbox" aria-labelledby="tw-lb-title">
+  <div class="tw-lb-frame" id="tw-lb-frame" tabindex="-1">
+    <div class="tw-lb-bar">
+      <span class="tw-lb-pos" id="tw-lb-pos"></span>
+      <span class="tw-lb-nav">
+        <button type="button" class="tw-icon-btn" id="tw-lb-prev" aria-label="Previous find" title="Previous (←)">←</button>
+        <button type="button" class="tw-icon-btn" id="tw-lb-next" aria-label="Next find" title="Next (→)">→</button>
+        <button type="button" class="tw-icon-btn" id="tw-lb-close" aria-label="Close" title="Close (Esc)">Close</button>
+      </span>
+    </div>
+    <div class="tw-lb-body">
+      <div class="tw-lb-stage" id="tw-lb-stage"></div>
+      <div class="tw-lb-side">
+        <div>
+          <p class="tw-lb-kicker" id="tw-lb-kicker"></p>
+          <h2 class="tw-lb-title" id="tw-lb-title"></h2>
+          <a class="tw-lb-link" id="tw-lb-link" target="_blank" rel="noopener noreferrer" hidden></a>
+        </div>
+        <p class="tw-lb-note" id="tw-lb-note"></p>
+        <div class="tw-lb-section">
+          <p class="tw-lb-section-head"><span>Palette</span><span>Click to copy</span></p>
+          <div class="tw-lb-palette" id="tw-lb-palette"></div>
+        </div>
+        <form class="tw-lb-section tw-lb-form" id="tw-lb-form" novalidate>
+          <p class="tw-lb-section-head"><span>File it</span></p>
+          <label class="tw-field">
+            <span class="tw-label">Collection</span>
+            <input class="tw-input" id="tw-lb-collection" type="text" autocomplete="off" list="tw-collection-list" placeholder="Unsorted">
+          </label>
+          <label class="tw-field">
+            <span class="tw-label">Note</span>
+            <textarea class="tw-textarea" id="tw-lb-note-input" rows="3" placeholder="Why it stopped you"></textarea>
+          </label>
+          <p class="tw-readonly" id="tw-lb-readonly" hidden>This is a saved offline copy. Run <code>broadsheet serve</code> and open the wall there to edit or delete finds.</p>
+          <div class="tw-lb-actions">
+            <button type="submit" class="tw-primary" id="tw-lb-save">Save</button>
+            <button type="button" class="tw-danger" id="tw-lb-delete" data-armed="false">Delete</button>
+            <p class="tw-status" id="tw-lb-status" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+        <p class="tw-lb-dates" id="tw-lb-dates"></p>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div class="tw-dropveil" id="tw-dropveil" hidden><p>Drop to save to the wall</p></div>
+<div class="tw-toast" id="tw-toast" role="status" aria-live="polite" data-show="false"></div>
+
+<script id="taste-bootstrap" type="application/json">{{TASTE_BOOTSTRAP_JSON}}</script>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- Theme (same key and behaviour as the edition) ---------- */
+  var themeButtons = Array.prototype.slice.call(document.querySelectorAll("[data-theme-set]"));
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  function store(key, value) {
+    try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {}
+  }
+  function applyTheme(mode) {
+    if (mode === "light" || mode === "dark") root.setAttribute("data-theme", mode); else root.removeAttribute("data-theme");
+    themeButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-set") === mode)); });
+    if (themeMeta) themeMeta.setAttribute("content", getComputedStyle(document.body).backgroundColor);
+  }
+  themeButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var mode = b.getAttribute("data-theme-set");
+      store("broadsheet-theme", mode === "auto" ? null : mode);
+      applyTheme(mode);
+    });
+  });
+  applyTheme(root.getAttribute("data-theme") || "auto");
+  var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq && mq.addEventListener) mq.addEventListener("change", function () { applyTheme(root.getAttribute("data-theme") || "auto"); });
+  window.addEventListener("storage", function (e) {
+    if (e.key === "broadsheet-theme") applyTheme(e.newValue === "light" || e.newValue === "dark" ? e.newValue : "auto");
+  });
+
+  /* ---------- Paths: work from /taste, /taste/, /taste.html, a sub-path, or file:// ---------- */
+  var path = location.pathname;
+  var isHttp = /^https?:$/.test(location.protocol);
+  if (/\/taste\/$/.test(path)) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-site-root]"), function (a) { a.setAttribute("href", "../" + a.getAttribute("href")); });
+  }
+  var base = path.replace(/\/taste(\.html)?\/?$/, "").replace(/\/$/, "");
+  var API = base + "/api/taste";
+  function mediaSrc(u) {
+    if (!u) return "";
+    if (u.charAt(0) === "/" && u.charAt(1) !== "/") return isHttp ? base + u : "";
+    return /^(https?:|data:image\/)/i.test(u) ? u : "";
+  }
+
+  /* ---------- Colour maths (CIE Lab, matches store.hex_to_lab) ---------- */
+  function normHex(s) {
+    var m = String(s || "").trim().replace(/^#/, "").toLowerCase();
+    if (/^[0-9a-f]{3}$/.test(m)) m = m.replace(/./g, "$&$&");
+    return /^[0-9a-f]{6}$/.test(m) ? "#" + m : "";
+  }
+  function hexToLab(hex) {
+    var h = normHex(hex);
+    var c = [1, 3, 5].map(function (i) {
+      var v = parseInt(h.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    var x = (c[0] * 0.4124564 + c[1] * 0.3575761 + c[2] * 0.1804375) / 0.95047;
+    var y = c[0] * 0.2126729 + c[1] * 0.7151522 + c[2] * 0.0721750;
+    var z = (c[0] * 0.0193339 + c[1] * 0.1191920 + c[2] * 0.9503041) / 1.08883;
+    var f = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
+    return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+  }
+  function deltaE(a, b) {
+    var p = hexToLab(a), q = hexToLab(b);
+    return Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2) + Math.pow(p[2] - q[2], 2));
+  }
+  function inkOn(hex) { return hexToLab(hex)[0] > 58 ? "#111110" : "#fbfbf9"; }
+
+  /* ---------- Small helpers ---------- */
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") n.textContent = v;
+      else if (k === "style") n.setAttribute("style", v);
+      else n.setAttribute(k, v === true ? "" : v);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function domainOf(u) {
+    try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+  }
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function fmtDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    return m ? parseInt(m[3], 10) + " " + MONTHS[parseInt(m[2], 10) - 1] + " " + m[1] : "";
+  }
+  function pad3(n) { return ("00" + n).slice(-3); }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function titleOf(f) { return f.title || domainOf(f.url) || "Untitled find"; }
+  function colName(f) { return f.collection || "Unsorted"; }
+  function palette(f) { return (f.palette_hex || []).map(normHex).filter(Boolean).slice(0, 6); }
+
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $("tw-toast");
+    t.textContent = msg;
+    t.setAttribute("data-show", "true");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.setAttribute("data-show", "false"); }, 2600);
+  }
+  function setStatus(node, tone, msg) {
+    node.setAttribute("data-tone", tone || "");
+    node.textContent = msg || "";
+  }
+
+  /* ---------- State ---------- */
+  var boot = { finds: [], collections: [] };
+  try {
+    var parsed = JSON.parse($("taste-bootstrap").textContent || "{}");
+    if (parsed && typeof parsed === "object") boot = parsed;
+  } catch (e) { /* unrendered template or empty copy: start empty */ }
+
+  var S = {
+    all: Array.isArray(boot.finds) ? boot.finds.filter(function (f) { return f && f.id; }) : [],
+    collections: Array.isArray(boot.collections) ? boot.collections : [],
+    live: false,
+    q: "",
+    hex: "",
+    collection: "",
+    shown: [],
+    note: "",
+    seq: 0,
+    fresh: null
+  };
+  var numbers = {};
+  function renumber() {
+    var sorted = S.all.slice().sort(function (a, b) { return String(a.created_at || "").localeCompare(String(b.created_at || "")); });
+    numbers = {};
+    sorted.forEach(function (f, i) { numbers[f.id] = i + 1; });
+  }
+  function numberOf(f) { return numbers[f.id] ? "No. " + pad3(numbers[f.id]) : "No. —"; }
+  function deriveCollections() {
+    var counts = {};
+    S.all.forEach(function (f) { var c = colName(f); counts[c] = (counts[c] || 0) + 1; });
+    return Object.keys(counts).map(function (k) { return { name: k, count: counts[k] }; })
+      .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); });
+  }
+
+  /* ---------- Network ---------- */
+  function api(method, url, body) {
+    var opts = { method: method, headers: { "Accept": "application/json" }, credentials: "same-origin" };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+        if (!res.ok) {
+          var msg = (data && data.error) || ("Server answered " + res.status + (res.statusText ? " " + res.statusText : ""));
+          throw new Error(msg);
+        }
+        if (!data) throw new Error("Server sent an empty answer.");
+        return data;
+      });
+    });
+  }
+  function refreshAll() {
+    return api("GET", API).then(function (data) {
+      S.all = (data.results || []).filter(function (f) { return f && f.id; });
+      S.collections = data.collections || deriveCollections();
+      renumber();
+      return data;
+    });
+  }
+
+  /* ---------- Filtering ---------- */
+  function inCollection(f, col) {
+    if (!col) return true;
+    if (col === "Unsorted") return !f.collection;
+    return String(f.collection || "").toLowerCase() === col.toLowerCase();
+  }
+  function matchesQuery(f, q) {
+    if (!q) return true;
+    var hay = [f.title, f.note, f.technique, f.collection, f.url, palette(f).join(" ")].join(" ").toLowerCase();
+    return q.toLowerCase().split(/\s+/).filter(Boolean).every(function (t) { return hay.indexOf(t) !== -1; });
+  }
+  function colourMatch(list, hex) {
+    var out = [];
+    list.forEach(function (f) {
+      var best = null;
+      palette(f).forEach(function (h) {
+        var d = deltaE(hex, h);
+        if (!best || d < best.d) best = { d: d, h: h };
+      });
+      if (best && best.d <= 35) {
+        var copy = Object.assign({}, f, { delta_e: Math.round(best.d * 100) / 100, matched_hex: best.h });
+        out.push(copy);
+      }
+    });
+    return out.sort(function (a, b) { return a.delta_e - b.delta_e; });
+  }
+  function filterLocal() {
+    var list = S.all.filter(function (f) { return inCollection(f, S.collection) && matchesQuery(f, S.q); });
+    return S.hex ? colourMatch(list, S.hex) : list;
+  }
+
+  function query() {
+    var seq = ++S.seq;
+    if (!S.live) {
+      S.shown = filterLocal();
+      S.note = "";
+      render();
+      return Promise.resolve();
+    }
+    var url;
+    if (S.hex) url = API + "?hex=" + encodeURIComponent(S.hex);
+    else if (S.q) url = API + "?q=" + encodeURIComponent(S.q);
+    else if (S.collection) url = API + "?collection=" + encodeURIComponent(S.collection);
+    else url = API;
+    $("wall").setAttribute("aria-busy", "true");
+    return api("GET", url).then(function (data) {
+      if (seq !== S.seq) return;
+      if (data.collections) S.collections = data.collections;
+      var res = (data.results || []).filter(function (f) { return f && f.id; });
+      if (!S.hex && !S.q && !S.collection) { S.all = res; renumber(); }
+      var byId = {};
+      S.all.forEach(function (f) { byId[f.id] = f; });
+      res = res.map(function (f) { return byId[f.id] ? Object.assign({}, byId[f.id], f) : f; });
+      if (S.hex && S.q) res = res.filter(function (f) { return matchesQuery(f, S.q); });
+      if (S.hex || S.q) res = res.filter(function (f) { return inCollection(f, S.collection); });
+      S.shown = res;
+      S.note = "";
+      render();
+    }).catch(function (err) {
+      if (seq !== S.seq) return;
+      S.shown = filterLocal();
+      S.note = "Server unreachable (" + err.message + "). Filtering the copy on this page instead.";
+      render();
+    }).then(function () { $("wall").removeAttribute("aria-busy"); });
+  }
+  var qTimer = 0;
+  function queueQuery() { clearTimeout(qTimer); qTimer = setTimeout(query, 220); }
+
+  /* ---------- Rendering ---------- */
+  function specimen(f) {
+    var pal = palette(f);
+    if (pal.length) {
+      return el("span", { "class": "tw-specimen", "aria-hidden": "true" }, pal.map(function (h, i) {
+        return el("span", { "class": "tw-band", style: "--band:" + h + ";--band-ink:" + inkOn(h) }, [
+          el("span", { text: h }),
+          el("span", { "class": "tw-band-num", text: ("0" + (i + 1)).slice(-2) })
+        ]);
+      }));
+    }
+    return el("span", { "class": "tw-specimen tw-specimen--type", "aria-hidden": "true" }, [
+      el("span", { "class": "tw-specimen-label" }, [el("span", { text: "Specimen" }), el("span", { text: numberOf(f) })]),
+      el("span", { "class": "tw-specimen-word", text: titleOf(f) }),
+      el("span", { "class": "tw-specimen-label" }, [el("span", { "class": "tw-specimen-rule" }), el("span", { text: f.technique || domainOf(f.url) || colName(f) })])
+    ]);
+  }
+  function plateArt(f, eager) {
+    var src = mediaSrc(f.image_url);
+    if (!src) return specimen(f);
+    var img = el("img", { src: src, alt: "", loading: eager ? "eager" : "lazy", decoding: "async" });
+    img.addEventListener("error", function () {
+      var parent = img.parentNode;
+      if (parent) parent.replaceChild(specimen(f), img);
+    }, { once: true });
+    return img;
+  }
+
+  function card(f, idx) {
+    var pal = palette(f);
+    var match = normHex(f.matched_hex);
+    var topRight = typeof f.delta_e === "number"
+      ? el("span", { "class": "tw-delta", title: "Colour distance (CIE ΔE): lower is closer", text: "ΔE " + f.delta_e.toFixed(1) })
+      : el("span", { "class": "tw-num", text: numberOf(f) });
+    var meta = [f.technique, domainOf(f.url), fmtDate(f.created_at)].filter(Boolean).join(" · ");
+    var sw = pal.length ? el("div", { "class": "tw-swatches", role: "group", "aria-label": "Palette, click a colour to find similar" }, pal.map(function (h) {
+      return el("button", {
+        type: "button", "class": "tw-sw", style: "--sw:" + h, "data-hex": h,
+        "data-match": String(match === h), title: "Find similar to " + h.toUpperCase(),
+        "aria-label": "Find finds similar to " + h.toUpperCase()
+      });
+    })) : null;
+    var li = el("li", { "class": "tw-card", "data-idx": String(idx), "data-id": f.id, "data-fresh": S.fresh === f.id ? "true" : null }, [
+      el("button", { type: "button", "class": "tw-plate", "data-open": String(idx), "aria-label": "Inspect " + titleOf(f) }, [plateArt(f, idx < 8)]),
+      el("div", { "class": "tw-cap" }, [
+        el("p", { "class": "tw-cap-top" }, [el("span", { text: colName(f) }), topRight]),
+        el("h3", { "class": "tw-card-title" }, [el("button", { type: "button", "data-open": String(idx), text: titleOf(f) })]),
+        meta ? el("p", { "class": "tw-card-meta", text: meta }) : null,
+        sw
+      ])
+    ]);
+    return li;
+  }
+
+  function renderTabs() {
+    var tabs = $("tw-tabs");
+    tabs.textContent = "";
+    var total = S.collections.reduce(function (s, c) { return s + (c.count || 0); }, 0) || S.all.length;
+    var items = [{ name: "", label: "All", count: total }].concat(S.collections.map(function (c) { return { name: c.name, label: c.name, count: c.count }; }));
+    var activeKnown = !S.collection || S.collections.some(function (c) { return c.name.toLowerCase() === S.collection.toLowerCase(); });
+    if (!activeKnown) items.push({ name: S.collection, label: S.collection, count: 0 });
+    items.forEach(function (c) {
+      var on = (c.name || "").toLowerCase() === (S.collection || "").toLowerCase();
+      tabs.appendChild(el("button", { type: "button", "class": "tw-tab", "data-collection": c.name, "aria-pressed": String(on) }, [
+        el("span", { text: c.label }),
+        el("span", { "class": "tw-tab-count", text: String(c.count) })
+      ]));
+    });
+    var dl = $("tw-collection-list");
+    dl.textContent = "";
+    S.collections.forEach(function (c) { if (c.name !== "Unsorted") dl.appendChild(el("option", { value: c.name })); });
+  }
+
+  function render() {
+    var grid = $("tw-grid");
+    grid.textContent = "";
+    var frag = document.createDocumentFragment();
+    S.shown.forEach(function (f, i) { frag.appendChild(card(f, i)); });
+    grid.appendChild(frag);
+    S.fresh = null;
+
+    var filtered = !!(S.q || S.hex || S.collection);
+    var empty = S.all.length === 0 && !filtered;
+    $("tw-empty").hidden = !empty;
+    document.body.setAttribute("data-empty", String(empty));
+    $("tw-none").hidden = empty || S.shown.length > 0;
+    grid.hidden = S.shown.length === 0;
+
+    var total = S.all.length;
+    var cols = S.collections.length;
+    $("tw-tally").textContent = plural(total, "find", "finds") + " · " + plural(cols, "collection", "collections");
+
+    var parts = [];
+    if (filtered) parts.push(plural(S.shown.length, "match", "matches"));
+    if (S.hex) parts.push("closest to " + S.hex.toUpperCase() + " first");
+    if (S.q) parts.push("“" + S.q + "”");
+    if (S.collection) parts.push("in " + S.collection);
+    var line = $("tw-result-line");
+    line.textContent = "";
+    if (parts.length) line.appendChild(el("span", { text: parts.join(" · ") }));
+    if (S.note) line.appendChild(el("span", { text: S.note }));
+
+    var why = [];
+    if (S.q) why.push("the words “" + S.q + "”");
+    if (S.hex) why.push("a colour within ΔE 35 of " + S.hex.toUpperCase());
+    if (S.collection) why.push("the " + S.collection + " collection");
+    $("tw-none-body").textContent = why.length ? "No find has " + why.join(", and ") + ". Try a looser search or clear the filters." : "";
+
+    var chip = $("tw-chip");
+    chip.hidden = !S.hex;
+    if (S.hex) {
+      $("tw-chip-dot").style.setProperty("--chip", S.hex);
+      $("tw-chip-label").textContent = S.hex;
+    }
+    renderTabs();
+    if (LB.open) syncLightbox();
+  }
+
+  /* ---------- Filters wiring ---------- */
+  $("tw-q").addEventListener("input", function (e) { S.q = e.target.value.trim(); queueQuery(); });
+  $("tw-q").addEventListener("keydown", function (e) { if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.target.value = ""; S.q = ""; query(); } });
+  function setHex(h) {
+    var n = normHex(h);
+    S.hex = n;
+    if (n) $("tw-color").value = n;
+    $("tw-hex").value = "";
+    $("tw-hex").removeAttribute("aria-invalid");
+    query();
+  }
+  $("tw-color").addEventListener("change", function (e) { setHex(e.target.value); });
+  $("tw-hex").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    var n = normHex(e.target.value);
+    if (!n) { e.target.setAttribute("aria-invalid", "true"); toast("Use a hex colour like #1B4FD8"); return; }
+    setHex(n);
+  });
+  $("tw-hex").addEventListener("input", function (e) {
+    e.target.removeAttribute("aria-invalid");
+    var v = e.target.value.trim();
+    if (/^#?[0-9a-fA-F]{6}$/.test(v)) setHex(v);
+  });
+  $("tw-chip-x").addEventListener("click", function () { S.hex = ""; query(); $("tw-hex").focus(); });
+  $("tw-tabs").addEventListener("click", function (e) {
+    var b = e.target.closest(".tw-tab");
+    if (!b) return;
+    S.collection = b.getAttribute("data-collection") || "";
+    query();
+  });
+  $("tw-none-clear").addEventListener("click", function () {
+    S.q = ""; S.hex = ""; S.collection = "";
+    $("tw-q").value = "";
+    query();
+  });
+  $("tw-grid").addEventListener("click", function (e) {
+    var sw = e.target.closest(".tw-sw");
+    if (sw) {
+      setHex(sw.getAttribute("data-hex"));
+      $("tw-chip").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    var opener = e.target.closest("[data-open]");
+    if (opener) openLightbox(parseInt(opener.getAttribute("data-open"), 10), opener);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (LB.open) return;
+    e.preventDefault();
+    $("tw-q").focus();
+  });
+
+  /* ---------- Capture drawer ---------- */
+  var isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  $("tw-paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
+  Array.prototype.forEach.call(document.querySelectorAll(".tw-paste-key"), function (k) { k.textContent = isMac ? "⌘V" : "Ctrl+V"; });
+
+  var C = { dataUrl: "", busy: false };
+  var MAX_IMAGE = 18 * 1024 * 1024;
+  var drawer = $("tw-drawer"), toggle = $("tw-capture-toggle");
+  function setDrawer(open, focus) {
+    drawer.setAttribute("data-open", String(open));
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open && !S.live) setStatus($("tw-capture-status"), "error", offlineMsg());
+    if (open && focus !== false) setTimeout(function () { $("tw-f-url").focus({ preventScroll: true }); }, 60);
+    if (!open) toggle.focus({ preventScroll: true });
+  }
+  function offlineMsg() {
+    return isHttp
+      ? "Saving needs the Broadsheet server, and it is not answering. Start it with broadsheet serve, then reload."
+      : "This is a saved offline copy. Run broadsheet serve and open the wall there to save finds.";
+  }
+  toggle.addEventListener("click", function () { setDrawer(drawer.getAttribute("data-open") !== "true"); });
+  $("tw-cancel").addEventListener("click", function () { resetCapture(); setDrawer(false); });
+  $("tw-pick").addEventListener("click", function () { $("tw-file").click(); });
+  $("tw-file").addEventListener("change", function (e) { if (e.target.files && e.target.files[0]) loadImage(e.target.files[0]); e.target.value = ""; });
+  $("tw-drop-clear").addEventListener("click", function () { clearImage(); });
+  $("tw-empty-plate").addEventListener("click", function () { setDrawer(true, false); $("tw-file").click(); });
+
+  function syncAuto() {
+    var hasUrl = !!$("tw-f-url").value.trim();
+    $("tw-auto-wrap").hidden = !(hasUrl && !C.dataUrl);
+  }
+  $("tw-f-url").addEventListener("input", syncAuto);
+  function clearImage() {
+    C.dataUrl = "";
+    $("tw-drop").setAttribute("data-has-image", "false");
+    $("tw-drop-preview").hidden = true;
+    $("tw-drop-preview").removeAttribute("src");
+    $("tw-drop-clear").hidden = true;
+    $("tw-drop-copy").hidden = false;
+    syncAuto();
+  }
+  function loadImage(file) {
+    if (!file || !/^image\//.test(file.type)) { setDrawer(true, false); setStatus($("tw-capture-status"), "error", "That file is not an image. Drop a PNG, JPEG, WebP or GIF."); return; }
+    if (file.size > MAX_IMAGE) { setDrawer(true, false); setStatus($("tw-capture-status"), "error", "That image is over 18 MB. Crop it or save a smaller copy."); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      C.dataUrl = String(reader.result || "");
+      $("tw-drop-preview").src = C.dataUrl;
+      $("tw-drop-preview").hidden = false;
+      $("tw-drop-clear").hidden = false;
+      $("tw-drop-copy").hidden = true;
+      $("tw-drop").setAttribute("data-has-image", "true");
+      if (!$("tw-f-title").value && file.name && !/^image\.(png|jpe?g)$/i.test(file.name)) $("tw-f-title").value = file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
+      syncAuto();
+      setDrawer(true, false);
+      setStatus($("tw-capture-status"), S.live ? "" : "error", S.live ? "Screenshot ready. Add a link or note, then save." : offlineMsg());
+      $("tw-f-title").focus({ preventScroll: true });
+    };
+    reader.onerror = function () { setStatus($("tw-capture-status"), "error", "Could not read that image."); };
+    reader.readAsDataURL(file);
+  }
+  function resetCapture() {
+    $("tw-capture").reset();
+    clearImage();
+    setStatus($("tw-capture-status"), "", "");
+  }
+
+  document.addEventListener("paste", function (e) {
+    if (LB.open) return;
+    var cd = e.clipboardData;
+    if (!cd) return;
+    var files = Array.prototype.slice.call(cd.files || []);
+    var img = files.filter(function (f) { return /^image\//.test(f.type); })[0];
+    if (!img && cd.items) {
+      Array.prototype.forEach.call(cd.items, function (it) { if (!img && it.kind === "file" && /^image\//.test(it.type)) img = it.getAsFile(); });
+    }
+    if (img) { e.preventDefault(); loadImage(img); return; }
+    var t = e.target;
+    if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+    var text = (cd.getData("text/plain") || "").trim();
+    if (/^https?:\/\/\S+$/i.test(text)) {
+      e.preventDefault();
+      $("tw-f-url").value = text;
+      syncAuto();
+      setDrawer(true, false);
+      $("tw-f-title").focus({ preventScroll: true });
+    }
+  });
+
+  var dragDepth = 0;
+  function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") !== -1; }
+  window.addEventListener("dragenter", function (e) { if (!hasFiles(e) || LB.open) return; dragDepth++; $("tw-dropveil").hidden = false; $("tw-drop").setAttribute("data-over", "true"); });
+  window.addEventListener("dragleave", function (e) { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) { $("tw-dropveil").hidden = true; $("tw-drop").removeAttribute("data-over"); } });
+  window.addEventListener("dragover", function (e) { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    $("tw-dropveil").hidden = true;
+    $("tw-drop").removeAttribute("data-over");
+    if (LB.open) return;
+    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadImage(f);
+  });
+
+  function looksLikeWebAddress(u) {
+    if (/\s/.test(u)) return false;
+    try {
+      var host = new URL(u).hostname;
+      return host === "localhost" || /^[^.]+(\.[^.]+)+$/.test(host) || /^\[[0-9a-f:]+\]$/i.test(host);
+    } catch (e) { return false; }
+  }
+  function parsePalette(s) {
+    return (String(s || "").match(/#?[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) || []).map(normHex).filter(Boolean).slice(0, 6);
+  }
+  $("tw-capture").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (C.busy) return;
+    var status = $("tw-capture-status");
+    if (!S.live) { setStatus(status, "error", offlineMsg()); return; }
+    var url = $("tw-f-url").value.trim();
+    var title = $("tw-f-title").value.trim();
+    var note = $("tw-f-note").value.trim();
+    var pal = parsePalette($("tw-f-palette").value);
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    if (url && !looksLikeWebAddress(url)) { setStatus(status, "error", "That link does not look like a web address."); $("tw-f-url").focus(); return; }
+    if (!C.dataUrl && !url && !title && !note && !pal.length) {
+      setStatus(status, "error", "Add a screenshot, a link, a palette or at least a title first.");
+      return;
+    }
+    var auto = !C.dataUrl && !!url && $("tw-f-auto").checked;
+    var body = { title: title, url: url, note: note, collection: $("tw-f-collection").value.trim(), palette_hex: pal };
+    if (C.dataUrl) body.screenshot_data_url = C.dataUrl;
+    if (auto) body.auto_screenshot = true;
+    C.busy = true;
+    $("tw-submit").disabled = true;
+    setStatus(status, "busy", auto ? "Saving and capturing the page. This can take up to 20 seconds…" : "Saving…");
+    api("POST", API + "/capture", body).then(function (data) {
+      var saved = data.saved;
+      if (!saved || !saved.id) throw new Error("Server did not return the saved find.");
+      S.fresh = saved.id;
+      var note = auto && !saved.image_url ? " The page could not be captured, so it is filed as a specimen." : "";
+      resetCapture();
+      setDrawer(false);
+      toast("Saved to the wall." + note);
+      return refreshAll().then(function () { S.fresh = saved.id; return query(); }).catch(function () {
+        S.all = [saved].concat(S.all.filter(function (f) { return f.id !== saved.id; }));
+        S.collections = deriveCollections();
+        renumber();
+        S.fresh = saved.id;
+        return query();
+      });
+    }).catch(function (err) {
+      setStatus(status, "error", "Not saved: " + err.message);
+    }).then(function () {
+      C.busy = false;
+      $("tw-submit").disabled = false;
+    });
+  });
+
+  /* ---------- Lightbox ---------- */
+  var dlg = $("tw-lightbox");
+  var LB = { open: false, idx: 0, id: "", opener: null, drafts: {}, armTimer: 0, busy: false };
+  function current() { return S.shown[LB.idx]; }
+  function openLightbox(idx, opener) {
+    if (!S.shown[idx]) return;
+    LB.idx = idx;
+    LB.opener = opener || null;
+    LB.open = true;
+    LB.id = "";
+    syncLightbox();
+    document.body.classList.add("is-locked");
+    if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+    $("tw-lb-frame").focus({ preventScroll: true });
+  }
+  function stashDraft() {
+    if (!LB.id) return;
+    var f = S.all.filter(function (x) { return x.id === LB.id; })[0] || current();
+    var col = $("tw-lb-collection").value, note = $("tw-lb-note-input").value;
+    if (f && (col.trim() !== (f.collection || "") || note.trim() !== (f.note || ""))) LB.drafts[LB.id] = { collection: col, note: note };
+    else delete LB.drafts[LB.id];
+  }
+  function closeLightbox() {
+    stashDraft();
+    LB.open = false;
+    LB.id = "";
+    disarm();
+    document.body.classList.remove("is-locked");
+    if (dlg.open && typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open");
+    if (LB.opener && document.contains(LB.opener)) LB.opener.focus({ preventScroll: true });
+    else {
+      var again = document.querySelector('.tw-card[data-idx="' + LB.idx + '"] .tw-plate');
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+  function step(d) {
+    var n = LB.idx + d;
+    if (n < 0 || n >= S.shown.length) return;
+    stashDraft();
+    LB.idx = n;
+    LB.opener = null;
+    syncLightbox();
+  }
+  function disarm() {
+    clearTimeout(LB.armTimer);
+    var del = $("tw-lb-delete");
+    del.setAttribute("data-armed", "false");
+    del.textContent = "Delete";
+  }
+  function syncLightbox() {
+    if (!S.shown.length) { closeLightbox(); return; }
+    if (LB.idx >= S.shown.length) LB.idx = S.shown.length - 1;
+    var f = current();
+    var changed = f.id !== LB.id;
+    $("tw-lb-pos").textContent = numberOf(f) + " · " + (LB.idx + 1) + " of " + S.shown.length;
+    $("tw-lb-prev").disabled = LB.idx === 0;
+    $("tw-lb-next").disabled = LB.idx >= S.shown.length - 1;
+    if (!changed) return;
+    LB.id = f.id;
+    disarm();
+
+    var stage = $("tw-lb-stage");
+    stage.textContent = "";
+    var src = mediaSrc(f.image_url);
+    if (src) {
+      var img = el("img", { src: src, alt: titleOf(f) + " — saved screenshot" });
+      img.addEventListener("error", function () {
+        stage.textContent = "";
+        stage.appendChild(el("div", { "class": "tw-specimen-wrap" }, [specimen(f)]));
+      }, { once: true });
+      stage.appendChild(img);
+    } else {
+      stage.appendChild(el("div", { "class": "tw-specimen-wrap" }, [specimen(f)]));
+    }
+
+    $("tw-lb-kicker").textContent = [colName(f), f.technique].filter(Boolean).join(" · ");
+    $("tw-lb-title").textContent = titleOf(f);
+    var link = $("tw-lb-link");
+    if (f.url && /^https?:\/\//i.test(f.url)) {
+      link.hidden = false;
+      link.href = f.url;
+      link.textContent = f.url + " ↗";
+    } else {
+      link.hidden = true;
+      link.removeAttribute("href");
+    }
+    $("tw-lb-note").textContent = f.note || "";
+
+    var pal = $("tw-lb-palette");
+    pal.textContent = "";
+    var colors = palette(f);
+    if (!colors.length) pal.appendChild(el("p", { "class": "tw-lb-palette-empty", text: "No palette on file for this find." }));
+    colors.forEach(function (h) {
+      pal.appendChild(el("button", { type: "button", "class": "tw-copy", "data-hex": h, "aria-label": "Copy " + h.toUpperCase() }, [
+        el("span", { "class": "tw-copy-chip", style: "--sw:" + h }),
+        el("span", { "class": "tw-copy-hex", text: h })
+      ]));
+    });
+
+    var draft = LB.drafts[f.id];
+    $("tw-lb-collection").value = draft ? draft.collection : (f.collection || "");
+    $("tw-lb-note-input").value = draft ? draft.note : (f.note || "");
+    setStatus($("tw-lb-status"), "", draft ? "Unsaved changes from earlier. Save to keep them." : "");
+
+    var editable = S.live;
+    $("tw-lb-collection").disabled = !editable;
+    $("tw-lb-note-input").disabled = !editable;
+    $("tw-lb-save").disabled = !editable;
+    $("tw-lb-delete").disabled = !editable;
+    $("tw-lb-readonly").hidden = editable;
+
+    var dates = [];
+    if (f.created_at) dates.push("Saved " + fmtDate(f.created_at));
+    if (typeof f.delta_e === "number") dates.push("ΔE " + f.delta_e.toFixed(1) + " from " + S.hex.toUpperCase());
+    $("tw-lb-dates").textContent = dates.join(" · ");
+  }
+
+  $("tw-lb-prev").addEventListener("click", function () { step(-1); });
+  $("tw-lb-next").addEventListener("click", function () { step(1); });
+  $("tw-lb-close").addEventListener("click", closeLightbox);
+  dlg.addEventListener("cancel", function (e) { e.preventDefault(); closeLightbox(); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) closeLightbox(); });
+  dlg.addEventListener("keydown", function (e) {
+    var t = e.target;
+    if (t && /^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+  });
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var ta = el("textarea", { style: "position:fixed;opacity:0;top:0;left:0", "aria-hidden": "true" });
+      ta.value = text;
+      dlg.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      ta.remove();
+      if (ok) resolve(); else reject(new Error("Copy blocked by the browser"));
+    });
+  }
+  $("tw-lb-palette").addEventListener("click", function (e) {
+    var b = e.target.closest(".tw-copy");
+    if (!b) return;
+    var hex = b.getAttribute("data-hex");
+    var label = b.querySelector(".tw-copy-hex");
+    copyText(hex).then(function () {
+      b.setAttribute("data-copied", "true");
+      label.textContent = "Copied";
+      setTimeout(function () { b.removeAttribute("data-copied"); label.textContent = hex; }, 1200);
+    }).catch(function () {
+      label.textContent = "Copy failed";
+      setTimeout(function () { label.textContent = hex; }, 1600);
+    });
+  });
+
+  function mergeSaved(saved) {
+    S.all = S.all.map(function (f) { return f.id === saved.id ? Object.assign({}, f, saved) : f; });
+    S.shown = S.shown.map(function (f) { return f.id === saved.id ? Object.assign({}, f, saved) : f; });
+  }
+  $("tw-lb-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!S.live || LB.busy) return;
+    var f = current();
+    if (!f) return;
+    var id = f.id;
+    var status = $("tw-lb-status");
+    LB.busy = true;
+    $("tw-lb-save").disabled = true;
+    setStatus(status, "busy", "Saving…");
+    api("PATCH", API + "/" + encodeURIComponent(id), {
+      collection: $("tw-lb-collection").value.trim(),
+      note: $("tw-lb-note-input").value.trim()
+    }).then(function (data) {
+      if (!data.saved) throw new Error("Server did not return the updated find.");
+      delete LB.drafts[id];
+      mergeSaved(data.saved);
+      if (LB.id === id) {
+        $("tw-lb-note").textContent = data.saved.note || "";
+        $("tw-lb-kicker").textContent = [colName(data.saved), data.saved.technique].filter(Boolean).join(" · ");
+        setStatus(status, "ok", "Saved.");
+      }
+      return api("GET", API).then(function (d) { if (d.collections) S.collections = d.collections; }).catch(function () { S.collections = deriveCollections(); });
+    }).then(function () {
+      var keepId = id;
+      render();
+      if (LB.open) {
+        var at = -1;
+        S.shown.forEach(function (x, i) { if (x.id === keepId) at = i; });
+        if (at !== -1) { LB.idx = at; syncLightbox(); }
+      }
+    }).catch(function (err) {
+      setStatus(status, "error", "Not saved: " + err.message);
+    }).then(function () {
+      LB.busy = false;
+      $("tw-lb-save").disabled = !S.live;
+    });
+  });
+
+  $("tw-lb-delete").addEventListener("click", function () {
+    if (!S.live || LB.busy) return;
+    var del = $("tw-lb-delete");
+    if (del.getAttribute("data-armed") !== "true") {
+      del.setAttribute("data-armed", "true");
+      del.textContent = "Confirm delete";
+      setStatus($("tw-lb-status"), "", "Press again to delete this find and its screenshot for good.");
+      clearTimeout(LB.armTimer);
+      LB.armTimer = setTimeout(function () { disarm(); setStatus($("tw-lb-status"), "", ""); }, 5000);
+      return;
+    }
+    disarm();
+    var f = current();
+    if (!f) return;
+    var id = f.id;
+    LB.busy = true;
+    del.disabled = true;
+    setStatus($("tw-lb-status"), "busy", "Deleting…");
+    api("DELETE", API + "/" + encodeURIComponent(id), {}).then(function () {
+      delete LB.drafts[id];
+      S.all = S.all.filter(function (x) { return x.id !== id; });
+      S.shown = S.shown.filter(function (x) { return x.id !== id; });
+      S.collections = deriveCollections();
+      LB.id = "";
+      toast("Deleted.");
+      render();
+      return query();
+    }).catch(function (err) {
+      setStatus($("tw-lb-status"), "error", "Not deleted: " + err.message);
+    }).then(function () {
+      LB.busy = false;
+      del.disabled = !S.live;
+    });
+  });
+
+  /* ---------- Boot ---------- */
+  function setMode(mode) {
+    var m = $("tw-mode");
+    m.setAttribute("data-mode", mode);
+    m.textContent = mode === "live" ? "Live from broadsheet serve" : isHttp ? "Server not answering · showing the saved copy" : "Offline copy · read only";
+    $("tw-submit").disabled = mode !== "live";
+  }
+  renumber();
+  if (!S.collections.length && S.all.length) S.collections = deriveCollections();
+  S.shown = S.all.slice();
+  render();
+  if (isHttp) {
+    refreshAll().then(function () {
+      S.live = true;
+      setMode("live");
+      return query();
+    }).catch(function () { setMode("offline"); });
+  } else {
+    setMode("offline");
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Broadsheet Taste</title>
+<style>
+  :root { --bg: #fbfbf9; --ink: #111110; --muted: #5f5e59; --line: #e2e1dc; --accent: #1b4fd8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #101010; --ink: #f0efeb; --muted: #98968f; --line: #262624; --accent: #6b9bff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 340px; padding: 14px; background: var(--bg); color: var(--ink); font: 13px/1.45 Inter, system-ui, -apple-system, sans-serif; }
+  header { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 10px; }
+  h1 { margin: 0; font: 600 16px/1.1 Georgia, serif; letter-spacing: -0.01em; }
+  #settings-toggle { background: none; border: 0; color: var(--muted); cursor: pointer; font: 11px ui-monospace, monospace; padding: 0; }
+  #settings-toggle:hover { color: var(--ink); }
+  #shot { width: 100%; height: 128px; object-fit: cover; object-position: top; border: 1px solid var(--line); display: none; margin-bottom: 8px; }
+  #site { font: 11px ui-monospace, monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 8px; }
+  input, textarea { width: 100%; background: transparent; color: var(--ink); border: 1px solid var(--line); padding: 7px 8px; font: inherit; margin-bottom: 8px; }
+  input:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .cols { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .col { background: none; border: 1px solid var(--line); color: var(--muted); padding: 3px 8px; font: 11px ui-monospace, monospace; cursor: pointer; }
+  .col.on { border-color: var(--accent); color: var(--accent); }
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #save { background: var(--ink); color: var(--bg); border: 0; padding: 8px 14px; font: 500 12px/1 Inter, system-ui, sans-serif; cursor: pointer; }
+  #save:disabled { opacity: 0.5; cursor: wait; }
+  #status { font: 11px ui-monospace, monospace; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+  #status.err { color: #c4321c; }
+  #settings { display: none; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+  #settings.open { display: block; }
+  label { display: block; font: 11px ui-monospace, monospace; color: var(--muted); margin-bottom: 4px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Broadsheet Taste</h1>
+    <button id="settings-toggle" type="button">Server</button>
+  </header>
+  <img id="shot" alt="Tab capture preview">
+  <div id="site"></div>
+  <textarea id="note" rows="2" placeholder="What grabs you? (Enter to save)"></textarea>
+  <div class="cols" id="cols">
+    <button type="button" class="col" data-col="">Unsorted</button>
+    <button type="button" class="col" data-col="Typography">Typography</button>
+    <button type="button" class="col" data-col="Layout">Layout</button>
+    <button type="button" class="col" data-col="Motion">Motion</button>
+    <button type="button" class="col" data-col="Color">Color</button>
+  </div>
+  <div class="actions">
+    <span id="status"></span>
+    <button id="save" type="button">Save find</button>
+  </div>
+  <div id="settings">
+    <label for="base-url">Broadsheet Server URL</label>
+    <input id="base-url" type="url" placeholder="http://127.0.0.1:8452">
+    <label for="token">Bearer Token (optional)</label>
+    <input id="token" type="password" placeholder="Only if BROADSHEET_CAPTURE_TOKEN is set">
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

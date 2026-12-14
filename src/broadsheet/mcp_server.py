@@ -126,6 +126,7 @@ class BroadsheetMCPServer:
                         "url": {"type": "string"},
                         "note": {"type": "string", "default": ""},
                         "technique": {"type": "string", "default": ""},
+                        "collection": {"type": "string", "default": ""},
                         "palette_hex": {"type": "array", "items": {"type": "string"}, "default": []},
                     },
                     "required": ["title", "url"],
@@ -162,6 +163,7 @@ class BroadsheetMCPServer:
                     url=url,
                     note=str(args.get("note") or ""),
                     technique=str(args.get("technique") or ""),
+                    collection=str(args.get("collection") or ""),
                     palette_hex=[str(c) for c in args.get("palette_hex", [])],
                 )
                 return {"saved": saved}

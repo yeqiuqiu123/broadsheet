@@ -42,7 +42,7 @@ def stable_item_id(source: str, url: str, fallback_key: str = "") -> str:
 
 def clean_http_url(url: str) -> str:
     raw = (url or "").strip()
-    if not raw:
+    if not raw or any(c.isspace() for c in raw):
         return ""
     try:
         parsed = urlparse(raw)

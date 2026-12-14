@@ -403,8 +403,21 @@ def render_edition_html(edition: Edition, archive_dates: list[str] | None = None
     return out
 
 
+def render_taste_wall_html(title: str, finds: list[dict[str, Any]], collections: list[dict[str, Any]]) -> str:
+    tpl_html = (TEMPLATES_DIR / "taste.html").read_text(encoding="utf-8")
+    tpl_css = (TEMPLATES_DIR / "taste.css").read_text(encoding="utf-8")
+    bootstrap = json.dumps({"finds": finds, "collections": collections}, ensure_ascii=False).replace("</", "<\\/")
+    return (
+        tpl_html.replace("{{TITLE}}", _esc(title))
+        .replace("{{INLINE_CSS}}", tpl_css)
+        .replace("{{TASTE_BOOTSTRAP_JSON}}", bootstrap)
+    )
+
+
 def publish_site(cfg: BroadsheetConfig, edition: Edition | None = None) -> Path:
-    """Write index.html, llms.txt, feed.json, edition.md, and dated archive into `site/`."""
+    """Write index.html, taste.html, llms.txt, feed.json, edition.md, and dated archive into `site/`."""
+    from .store import BroadsheetStore
+
     ed_files = sorted(cfg.editions_dir.glob("*.json"), reverse=True)
     editions = [Edition.load(p) for p in ed_files[:30]]
     if edition is not None:
@@ -427,6 +440,15 @@ def publish_site(cfg: BroadsheetConfig, edition: Edition | None = None) -> Path:
         json.dumps(render_json_feed(editions, title=cfg.title), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
+
+    finds: list[dict[str, Any]] = []
+    collections: list[dict[str, Any]] = []
+    if cfg.db_path.exists():
+        with BroadsheetStore(cfg.db_path, readonly=True) as store:
+            finds = store.list_taste_finds(limit=200)
+            collections = store.list_taste_collections()
+    if (TEMPLATES_DIR / "taste.html").exists():
+        (site / "taste.html").write_text(render_taste_wall_html(cfg.title, finds, collections), encoding="utf-8")
 
     for ed in editions[:14]:
         (ed_site_dir / f"{ed.edition_date}.html").write_text(

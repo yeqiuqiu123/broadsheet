@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS echoes (
 );
 CREATE TABLE IF NOT EXISTS taste_finds (
     id TEXT PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', technique TEXT NOT NULL DEFAULT '',
+    collection TEXT NOT NULL DEFAULT '', media_path TEXT NOT NULL DEFAULT '',
     image_url TEXT NOT NULL DEFAULT '', palette_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS taste_colors (
@@ -108,6 +109,12 @@ class BroadsheetStore:
         self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.executescript(SCHEMA_SQL)
+        # Idempotent migration for v0.1.0 databases upgrading to v0.2.0 Taste Wall columns.
+        cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(taste_finds)").fetchall()}
+        if "collection" not in cols:
+            self._conn.execute("ALTER TABLE taste_finds ADD COLUMN collection TEXT NOT NULL DEFAULT ''")
+        if "media_path" not in cols:
+            self._conn.execute("ALTER TABLE taste_finds ADD COLUMN media_path TEXT NOT NULL DEFAULT ''")
         self._conn.commit()
 
     def close(self) -> None:
@@ -240,33 +247,100 @@ class BroadsheetStore:
             with self._conn:
                 self._conn.executemany("UPDATE echoes SET times_shown=times_shown+1, last_shown_at=? WHERE id=?", [(today_date, eid) for eid in echo_ids])
 
-    def save_taste_find(self, find_id: str, title: str, url: str, note: str = "", technique: str = "", image_url: str = "", palette_hex: list[str] | None = None) -> dict[str, Any]:
+    def save_taste_find(
+        self,
+        find_id: str,
+        title: str,
+        url: str,
+        note: str = "",
+        technique: str = "",
+        image_url: str = "",
+        palette_hex: list[str] | None = None,
+        collection: str = "",
+        media_path: str = "",
+    ) -> dict[str, Any]:
         clean = [h for h in (parse_hex_color(c) for c in (palette_hex or [])) if h][:6]
+        col = (collection or "").strip()[:64]
         now = utc_now_iso()
         with self._conn:
             self._conn.execute(
-                """INSERT INTO taste_finds(id, title, url, note, technique, image_url, palette_json, created_at) VALUES (?,?,?,?,?,?,?,?)
-                   ON CONFLICT(id) DO UPDATE SET title=excluded.title, note=excluded.note, technique=excluded.technique, image_url=excluded.image_url, palette_json=excluded.palette_json""",
-                (find_id, title, url, note, technique, image_url, json.dumps(clean), now),
+                """INSERT INTO taste_finds(id, title, url, note, technique, collection, media_path, image_url, palette_json, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     title=excluded.title, note=excluded.note, technique=excluded.technique,
+                     collection=CASE WHEN excluded.collection!='' THEN excluded.collection ELSE taste_finds.collection END,
+                     media_path=CASE WHEN excluded.media_path!='' THEN excluded.media_path ELSE taste_finds.media_path END,
+                     image_url=CASE WHEN excluded.image_url!='' THEN excluded.image_url ELSE taste_finds.image_url END,
+                     palette_json=CASE WHEN excluded.palette_json!='[]' THEN excluded.palette_json ELSE taste_finds.palette_json END""",
+                (find_id, title, url, note, technique, col, media_path, image_url, json.dumps(clean), now),
             )
-            self._conn.execute("DELETE FROM taste_colors WHERE find_id=?", (find_id,))
-            for rank, h in enumerate(clean):
-                lv, av, bv = hex_to_lab(h)
-                self._conn.execute("INSERT OR IGNORE INTO taste_colors(find_id, hex, l, a, b, rank) VALUES (?,?,?,?,?,?)", (find_id, h, lv, av, bv, rank))
-            self._index_doc_tx(f"taste:{find_id}", "taste", now[:10], title, url, technique, f"{note} {' '.join(clean)}".strip())
-        return {"id": find_id, "title": title, "url": url, "note": note, "technique": technique, "palette_hex": clean, "created_at": now}
+            if clean:
+                self._conn.execute("DELETE FROM taste_colors WHERE find_id=?", (find_id,))
+                for rank, h in enumerate(clean):
+                    lv, av, bv = hex_to_lab(h)
+                    self._conn.execute("INSERT OR IGNORE INTO taste_colors(find_id, hex, l, a, b, rank) VALUES (?,?,?,?,?,?)", (find_id, h, lv, av, bv, rank))
+            self._index_doc_tx(f"taste:{find_id}", "taste", now[:10], title, url, f"{col} {technique}".strip(), f"{note} {' '.join(clean)}".strip())
+        return {
+            "id": find_id, "title": title, "url": url, "note": note, "technique": technique,
+            "collection": col, "media_path": media_path, "image_url": image_url, "palette_hex": clean, "created_at": now,
+        }
 
-    def list_taste_finds(self, limit: int = 50) -> list[dict[str, Any]]:
-        rows = self._conn.execute("SELECT id, title, url, note, technique, image_url, palette_json, created_at FROM taste_finds ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
-        return [{**{k: r[k] for k in ("id", "title", "url", "note", "technique", "image_url", "created_at")}, "palette_hex": json.loads(r["palette_json"] or "[]")} for r in rows]
+    def update_taste_find(self, find_id: str, note: str | None = None, collection: str | None = None, technique: str | None = None, title: str | None = None) -> dict[str, Any] | None:
+        row = self._conn.execute("SELECT * FROM taste_finds WHERE id=?", (find_id,)).fetchone()
+        if not row:
+            return None
+        new_title = title.strip()[:240] if title is not None and title.strip() else row["title"]
+        new_note = note.strip()[:1000] if note is not None else row["note"]
+        new_col = collection.strip()[:64] if collection is not None else row["collection"]
+        new_tech = technique.strip()[:80] if technique is not None else row["technique"]
+        pal = json.loads(row["palette_json"] or "[]")
+        with self._conn:
+            self._conn.execute(
+                "UPDATE taste_finds SET title=?, note=?, collection=?, technique=? WHERE id=?",
+                (new_title, new_note, new_col, new_tech, find_id),
+            )
+            self._index_doc_tx(f"taste:{find_id}", "taste", row["created_at"][:10], new_title, row["url"], f"{new_col} {new_tech}".strip(), f"{new_note} {' '.join(pal)}".strip())
+        return {
+            "id": find_id, "title": new_title, "url": row["url"], "note": new_note, "technique": new_tech,
+            "collection": new_col, "media_path": row["media_path"], "image_url": row["image_url"],
+            "palette_hex": pal, "created_at": row["created_at"],
+        }
 
-    def search_taste_by_color(self, target_hex: str, limit: int = 10, max_delta_e: float = 35.0) -> list[dict[str, Any]]:
+    def delete_taste_find(self, find_id: str) -> bool:
+        with self._conn:
+            cur = self._conn.execute("DELETE FROM taste_finds WHERE id=?", (find_id,))
+            self._conn.execute("DELETE FROM doc_lookup WHERE doc_id=?", (f"taste:{find_id}",))
+            self._conn.execute("DELETE FROM docs_fts WHERE doc_id=?", (f"taste:{find_id}",))
+        return cur.rowcount > 0
+
+    def list_taste_collections(self) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT CASE WHEN collection='' THEN 'Unsorted' ELSE collection END AS name, COUNT(*) AS count FROM taste_finds GROUP BY name ORDER BY count DESC, name ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def list_taste_finds(self, limit: int = 100, collection: str = "") -> list[dict[str, Any]]:
+        if collection == "Unsorted":
+            rows = self._conn.execute("SELECT * FROM taste_finds WHERE collection='' ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        elif collection:
+            rows = self._conn.execute("SELECT * FROM taste_finds WHERE lower(collection)=lower(?) ORDER BY created_at DESC LIMIT ?", (collection, limit)).fetchall()
+        else:
+            rows = self._conn.execute("SELECT * FROM taste_finds ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return [
+            {
+                "id": r["id"], "title": r["title"], "url": r["url"], "note": r["note"], "technique": r["technique"],
+                "collection": r["collection"], "media_path": r["media_path"], "image_url": r["image_url"],
+                "palette_hex": json.loads(r["palette_json"] or "[]"), "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
+
+    def search_taste_by_color(self, target_hex: str, limit: int = 20, max_delta_e: float = 35.0) -> list[dict[str, Any]]:
         norm = parse_hex_color(target_hex)
         if not norm:
             raise ValueError(f"Invalid hex color: {target_hex!r}")
         tl, ta, tb = hex_to_lab(norm)
         rows = self._conn.execute(
-            """SELECT tf.id, tf.title, tf.url, tf.note, tf.technique, tf.image_url, tf.palette_json, tc.hex AS matched_hex,
+            """SELECT tf.id, tf.title, tf.url, tf.note, tf.technique, tf.collection, tf.media_path, tf.image_url, tf.palette_json, tc.hex AS matched_hex,
                       MIN((tc.l-?)*(tc.l-?) + (tc.a-?)*(tc.a-?) + (tc.b-?)*(tc.b-?)) AS de_sq
                FROM taste_colors tc JOIN taste_finds tf ON tf.id = tc.find_id
                WHERE tc.l BETWEEN ? AND ? AND tc.a BETWEEN ? AND ? AND tc.b BETWEEN ? AND ?
@@ -277,7 +351,8 @@ class BroadsheetStore:
         return [
             {
                 "id": r["id"], "title": r["title"], "url": r["url"], "note": r["note"], "technique": r["technique"],
-                "image_url": r["image_url"], "matched_hex": r["matched_hex"], "delta_e": round(math.sqrt(max(0.0, float(r["de_sq"]))), 2),
+                "collection": r["collection"], "media_path": r["media_path"], "image_url": r["image_url"],
+                "matched_hex": r["matched_hex"], "delta_e": round(math.sqrt(max(0.0, float(r["de_sq"]))), 2),
                 "palette_hex": json.loads(r["palette_json"] or "[]"),
             }
             for r in rows
