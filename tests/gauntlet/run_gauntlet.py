@@ -489,7 +489,103 @@ def run_taste_capture_gauntlet() -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# 5. Zero-Leak Repository Sweep
+# 5. v0.3.0 Listen Audio Range, Path-Traversal, Progress Clamping & Podcast RSS Audit
+# ---------------------------------------------------------------------------
+def run_listen_gauntlet() -> dict[str, object]:
+    import urllib.error
+    import urllib.request
+    import xml.etree.ElementTree as ET
+    from broadsheet.listen import ingest_episode, safe_listen_file
+    from broadsheet.server import make_handler
+
+    sample_vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:05.500\nSandboxed agents never read home secrets.\n\n00:00:06.000 --> 00:00:12.000\nPrivate podcast feeds work in Apple Podcasts.\n"
+    old_tok = os.environ.get("BROADSHEET_CAPTURE_TOKEN")
+    os.environ["BROADSHEET_CAPTURE_TOKEN"] = "listen-secret-v03"
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="broadsheet-listen-sec-") as tmp:
+            ws = init_workspace(tmp)
+            cfg = load_config(ws)
+            fake_mp3 = Path(tmp) / "sample.mp3"
+            fake_mp3.write_bytes(b"ID3" + b"\x00" * 4096)
+            vtt_file = Path(tmp) / "sample.vtt"
+            vtt_file.write_text(sample_vtt, encoding="utf-8")
+
+            ing = ingest_episode(cfg.workspace, str(fake_mp3), title="Sandbox Architecture Talk", channel="Broadsheet Radio", vtt_file=vtt_file)
+            with BroadsheetStore(cfg.db_path) as store:
+                ep = store.save_listen_episode(ing, transcript_plain=ing["transcript_plain"])
+
+            httpd = socketserver.TCPServer(("127.0.0.1", 0), make_handler(cfg))
+            port = httpd.server_address[1]
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+            try:
+                # 1) HTTP 206 Partial Content byte-range audio seeking
+                r_range = urllib.request.Request(f"http://127.0.0.1:{port}{ep['audio_url']}", headers={"Range": "bytes=0-127"})
+                with urllib.request.urlopen(r_range, timeout=5) as resp:
+                    range_status = resp.status
+                    range_body = resp.read()
+                    content_range = resp.headers.get("Content-Range", "")
+
+                # 2) Path traversal blocked on /listen/media/
+                try:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/listen/media/..%2F..%2Fetc%2Fpasswd", timeout=5)
+                    trav_code = 200
+                except urllib.error.HTTPError as e:
+                    trav_code = e.code
+                safe_trav = safe_listen_file(cfg.workspace, "../../etc/passwd") is None
+
+                # 3) Timestamp jump to 1800s must NOT credit 1800s of fake listened_sec (clamped <= 60s/tick)
+                prog_payload = json.dumps({"id": ep["id"], "position_sec": 1800.0, "delta_listened_sec": 1800.0}).encode("utf-8")
+                r_prog = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/listen/progress",
+                    data=prog_payload,
+                    headers={"Content-Type": "application/json", "Authorization": "Bearer listen-secret-v03"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(r_prog, timeout=5) as resp:
+                    prog_out = json.loads(resp.read().decode("utf-8"))["episode"]
+
+                # 4) Save timestamped moment & verify FTS5 search finds it
+                mom_payload = json.dumps({"episode_id": ep["id"], "time_sec": 6.0, "quote": "Private podcast feeds work in Apple Podcasts.", "note": "Great framing"}).encode("utf-8")
+                r_mom = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/listen/moments",
+                    data=mom_payload,
+                    headers={"Content-Type": "application/json", "Authorization": "Bearer listen-secret-v03"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(r_mom, timeout=5) as resp:
+                    mom_ok = resp.status == 200
+
+                with BroadsheetStore(cfg.db_path, readonly=True) as store:
+                    fts_hits = store.search("Apple Podcasts", kind_prefix="listen:", limit=5)
+
+                # 5) Valid /podcast.xml RSS 2.0 + iTunes feed
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/podcast.xml", timeout=5) as resp:
+                    rss_bytes = resp.read()
+                rss_root = ET.fromstring(rss_bytes)
+                enc = rss_root.find("./channel/item/enclosure")
+                rss_ok = enc is not None and ep["audio_url"] in enc.attrib.get("url", "")
+            finally:
+                httpd.shutdown()
+    finally:
+        if old_tok is None:
+            os.environ.pop("BROADSHEET_CAPTURE_TOKEN", None)
+        else:
+            os.environ["BROADSHEET_CAPTURE_TOKEN"] = old_tok
+
+    checks = {
+        "http_206_range_seeking_works": range_status == 206 and len(range_body) == 128 and content_range.startswith("bytes 0-127/"),
+        "listen_media_path_traversal_blocked": trav_code == 404 and safe_trav,
+        "timestamp_jump_clamped_not_fake_listening": prog_out["position_sec"] == 1800.0 and prog_out["listened_sec"] <= 60.0,
+        "moment_saved_and_fts5_indexed": mom_ok and len(fts_hits) >= 1,
+        "podcast_xml_rss_valid": rss_ok,
+    }
+    return {"checks": checks, "passed": all(checks.values())}
+
+
+# ---------------------------------------------------------------------------
+# 6. Zero-Leak Repository Sweep
 # ---------------------------------------------------------------------------
 def run_zero_leak_sweep() -> dict[str, object]:
     banned = [
@@ -521,14 +617,16 @@ def main() -> int:
     chaos = run_chaos_gauntlet()
     receipt = run_receipt_gauntlet()
     taste_sec = run_taste_capture_gauntlet()
+    listen_sec = run_listen_gauntlet()
     leaks = run_zero_leak_sweep()
     report = {
         "sandbox_50_probes": sb,
         "collector_chaos_matrix": chaos,
         "transcript_receipt_truth": receipt,
         "taste_capture_security": taste_sec,
+        "listen_audio_security": listen_sec,
         "zero_leak_sweep": leaks,
-        "all_passed": sb["passed"] and chaos["passed"] and receipt["passed"] and taste_sec["passed"] and leaks["passed"],
+        "all_passed": sb["passed"] and chaos["passed"] and receipt["passed"] and taste_sec["passed"] and listen_sec["passed"] and leaks["passed"],
     }
     print(json.dumps(report, indent=2))
     return 0 if report["all_passed"] else 1

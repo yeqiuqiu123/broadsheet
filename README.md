@@ -58,6 +58,15 @@ shortcuts sign --mode anyone --input Broadsheet-Taste-unsigned.shortcut --output
 
 Set `BROADSHEET_CAPTURE_TOKEN` in your environment to require Bearer authentication on remote capture requests.
 
+## Listen Player & Private Podcast RSS (`v0.3.0`)
+
+Open `http://127.0.0.1:8452/listen` to play queued podcast episodes or YouTube talks alongside a synced `.vtt` transcript, tap any spoken line to seek straight to that timestamp, save timestamped moments directly into SQLite FTS5 & MCP, and subscribe from **Apple Podcasts, Overcast, or Pocket Casts** using `/podcast.xml`.
+
+```bash
+broadsheet --dir ./my-paper listen add "https://www.youtube.com/watch?v=..." --title "Architecture Deep Dive"
+broadsheet --dir ./my-paper listen feed --base-url https://your-broadsheet-host:8452
+```
+
 ## Connect to Codex / Claude Code / Gemini via MCP
 
 ```json

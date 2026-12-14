@@ -12,6 +12,7 @@ from .agent import compile_edition
 from .capture import capture_url_screenshot, save_image_bytes
 from .collectors import run_all_collectors
 from .config import init_workspace, load_config
+from .listen import build_podcast_rss, ingest_episode
 from .mcp_server import run_stdio_mcp
 from .render import publish_site
 from .sandbox import detect_sandbox_backend
@@ -157,6 +158,42 @@ def cmd_shortcut(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_listen(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    cfg = load_config(args.dir)
+    if args.listen_cmd == "add":
+        vtt_p = Path(args.vtt).expanduser() if args.vtt else None
+        ing = ingest_episode(
+            cfg.workspace,
+            source=args.source,
+            title=args.title or "",
+            channel=args.channel or "",
+            note=args.note or "",
+            vtt_file=vtt_p,
+            download_audio=bool(args.download),
+        )
+        with BroadsheetStore(cfg.db_path) as store:
+            saved = store.save_listen_episode(ing, transcript_plain=ing.get("transcript_plain", ""))
+        print(json.dumps(saved, indent=2, ensure_ascii=False))
+        return 0
+    if args.listen_cmd == "list":
+        with BroadsheetStore(cfg.db_path, readonly=True) as store:
+            eps = store.list_listen_episodes(limit=args.limit)
+        print(json.dumps(eps, indent=2, ensure_ascii=False))
+        return 0
+    if args.listen_cmd == "feed":
+        base = args.base_url or f"http://{cfg.server_host}:{cfg.server_port}"
+        with BroadsheetStore(cfg.db_path, readonly=True) as store:
+            xml_str = build_podcast_rss(cfg.title, base, store.list_listen_episodes(limit=50), cfg.workspace)
+        out = cfg.site_dir / "podcast.xml"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(xml_str, encoding="utf-8")
+        print(f"Wrote private podcast RSS feed: {out}")
+        return 0
+    return 2
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     cfg = load_config(args.dir)
     backend = detect_sandbox_backend() or "none (install bwrap on Linux or use macOS sandbox-exec)"
@@ -244,6 +281,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_sc.add_argument("--token", default="", help="Optional Bearer token if BROADSHEET_CAPTURE_TOKEN is set")
     p_sc.add_argument("--out", default="", help="Output path (default: <workspace>/Broadsheet-Taste-unsigned.shortcut)")
     p_sc.set_defaults(func=cmd_shortcut)
+
+    p_ls = sub.add_parser("listen", help="Queue audio/YouTube talks, synced VTT transcripts, and /podcast.xml")
+    lsub = p_ls.add_subparsers(dest="listen_cmd", required=True)
+    ladd = lsub.add_parser("add", help="Add an audio URL, YouTube link, or local audio file to Listen")
+    ladd.add_argument("source", help="Audio URL, YouTube link, or local file path")
+    ladd.add_argument("--title", default="")
+    ladd.add_argument("--channel", default="")
+    ladd.add_argument("--note", default="")
+    ladd.add_argument("--vtt", default="", help="Optional local .vtt transcript file")
+    ladd.add_argument("--download", action="store_true", help="Download audio locally (uses yt-dlp for YouTube)")
+    llist = lsub.add_parser("list", help="List queued Listen episodes")
+    llist.add_argument("--limit", type=int, default=30)
+    lfeed = lsub.add_parser("feed", help="Regenerate site/podcast.xml RSS feed")
+    lfeed.add_argument("--base-url", default="", help="Public/Tailscale base URL for podcast enclosures")
+    p_ls.set_defaults(func=cmd_listen)
 
     p_status = sub.add_parser("status", help="Show sandbox capability and recent collector health")
     p_status.set_defaults(func=cmd_status)

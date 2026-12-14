@@ -23,6 +23,7 @@ from .capture import (
     save_image_bytes,
 )
 from .config import BroadsheetConfig
+from .listen import build_podcast_rss, ingest_episode, parse_vtt, safe_listen_file
 from .schema import clean_http_url, stable_item_id
 from .store import BroadsheetStore
 
@@ -218,6 +219,78 @@ def make_handler(cfg: BroadsheetConfig) -> type[BaseHTTPRequestHandler]:
                     self._send_json(200, {"collectors": store.recent_collector_runs(limit=15)})
                 return
 
+            if path == "/api/listen":
+                with BroadsheetStore(cfg.db_path, readonly=True) as store:
+                    eps = store.list_listen_episodes(limit=100)
+                    for ep in eps:
+                        if ep.get("vtt_path"):
+                            vf = safe_listen_file(cfg.workspace, ep["vtt_path"])
+                            ep["cues"] = parse_vtt(vf.read_text(encoding="utf-8", errors="replace")) if vf else []
+                        else:
+                            ep["cues"] = []
+                    moms = store.list_listen_moments(limit=200)
+                self._send_json(200, {"episodes": eps, "moments": moms})
+                return
+
+            if path == "/podcast.xml":
+                host_hdr = self.headers.get("Host") or f"{cfg.server_host}:{cfg.server_port}"
+                base_url = f"http://{host_hdr}"
+                with BroadsheetStore(cfg.db_path, readonly=True) as store:
+                    xml_str = build_podcast_rss(cfg.title, base_url, store.list_listen_episodes(limit=50), cfg.workspace)
+                raw = xml_str.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/rss+xml; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
+            if path.startswith("/listen/media/"):
+                fname = unquote(path.removeprefix("/listen/media/"))
+                target = safe_listen_file(cfg.workspace, fname)
+                if not target:
+                    self._send_json(404, {"error": "Audio or VTT not found"})
+                    return
+                ctype = "text/vtt; charset=utf-8" if target.suffix.lower() == ".vtt" else (mimetypes.guess_type(str(target))[0] or "application/octet-stream")
+                total_size = target.stat().st_size
+                range_hdr = (self.headers.get("Range") or "").strip()
+                if range_hdr.startswith("bytes="):
+                    spec = range_hdr[6:].split(",", 1)[0].strip()
+                    start_s, _, end_s = spec.partition("-")
+                    try:
+                        start = int(start_s) if start_s else 0
+                        end = int(end_s) if end_s else total_size - 1
+                    except ValueError:
+                        self.send_response(416)
+                        self.end_headers()
+                        return
+                    if start < 0 or start >= total_size or end < start:
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{total_size}")
+                        self.end_headers()
+                        return
+                    end = min(end, total_size - 1)
+                    chunk_len = end - start + 1
+                    with target.open("rb") as fh:
+                        fh.seek(start)
+                        chunk = fh.read(chunk_len)
+                    self.send_response(206)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{total_size}")
+                    self.send_header("Content-Length", str(len(chunk)))
+                    self.end_headers()
+                    self.wfile.write(chunk)
+                    return
+                raw = target.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
             if path.startswith("/taste/media/"):
                 fname = unquote(path.removeprefix("/taste/media/"))
                 target = safe_media_file(cfg.taste_dir, fname)
@@ -234,7 +307,12 @@ def make_handler(cfg: BroadsheetConfig) -> type[BaseHTTPRequestHandler]:
                 self.wfile.write(raw)
                 return
 
-            rel = "index.html" if path in ("", "/") else ("taste.html" if path in ("/taste", "/taste/") else path.lstrip("/"))
+            rel = (
+                "index.html" if path in ("", "/")
+                else ("taste.html" if path in ("/taste", "/taste/")
+                else ("listen.html" if path in ("/listen", "/listen/")
+                else path.lstrip("/")))
+            )
             target = (site_root / rel).resolve()
             if not str(target).startswith(str(site_root)) or not target.is_file():
                 self._send_json(404, {"error": "Not found"})
@@ -315,6 +393,66 @@ def make_handler(cfg: BroadsheetConfig) -> type[BaseHTTPRequestHandler]:
                 self._send_json(200, {"ok": True})
                 return
 
+            if path == "/api/listen/add":
+                src = str(body.get("url") or "").strip()
+                if not src:
+                    self._send_json(400, {"error": "url is required"})
+                    return
+                try:
+                    ing = ingest_episode(
+                        cfg.workspace,
+                        source=src,
+                        title=str(body.get("title") or ""),
+                        channel=str(body.get("channel") or ""),
+                        note=str(body.get("note") or ""),
+                        vtt_text=str(body.get("vtt_text") or ""),
+                        download_audio=bool(body.get("download_audio", False)),
+                    )
+                    with BroadsheetStore(cfg.db_path) as store:
+                        saved = store.save_listen_episode(ing, transcript_plain=ing.get("transcript_plain", ""))
+                    saved["cues"] = ing.get("cues", [])
+                except Exception as exc:
+                    self._send_json(400, {"error": str(exc)})
+                    return
+                self._send_json(200, {"episode": saved})
+                return
+
+            if path == "/api/listen/progress":
+                ep_id = str(body.get("id") or "").strip()
+                if not ep_id:
+                    self._send_json(400, {"error": "id is required"})
+                    return
+                with BroadsheetStore(cfg.db_path) as store:
+                    updated = store.update_listen_progress(
+                        ep_id,
+                        position_sec=float(body.get("position_sec") or 0),
+                        delta_listened_sec=float(body.get("delta_listened_sec") or 0),
+                        played=body.get("played"),
+                    )
+                if not updated:
+                    self._send_json(404, {"error": "Episode not found"})
+                    return
+                self._send_json(200, {"episode": updated})
+                return
+
+            if path == "/api/listen/moments":
+                ep_id = str(body.get("episode_id") or "").strip()
+                t_sec = float(body.get("time_sec") or 0)
+                quote = str(body.get("quote") or "")
+                note = str(body.get("note") or "")
+                if not ep_id:
+                    self._send_json(400, {"error": "episode_id is required"})
+                    return
+                mid = stable_item_id("moment", f"{ep_id}@{int(t_sec)}", quote[:40])
+                try:
+                    with BroadsheetStore(cfg.db_path) as store:
+                        moment = store.add_listen_moment(mid, ep_id, t_sec, quote=quote, note=note)
+                except ValueError as exc:
+                    self._send_json(404, {"error": str(exc)})
+                    return
+                self._send_json(200, {"moment": moment})
+                return
+
             self._send_json(404, {"error": "Not found"})
 
         def do_PATCH(self) -> None:
@@ -359,16 +497,34 @@ def make_handler(cfg: BroadsheetConfig) -> type[BaseHTTPRequestHandler]:
                 self._send_json(403, {"error": err})
                 return
             path = urlparse(self.path).path
-            if not path.startswith("/api/taste/"):
-                self._send_json(404, {"error": "Not found"})
+            if path.startswith("/api/taste/"):
+                find_id = unquote(path.removeprefix("/api/taste/"))
+                with BroadsheetStore(cfg.db_path) as store:
+                    deleted = store.delete_taste_find(find_id)
+                if not deleted:
+                    self._send_json(404, {"error": "Find not found"})
+                    return
+                self._send_json(200, {"deleted": find_id})
                 return
-            find_id = unquote(path.removeprefix("/api/taste/"))
-            with BroadsheetStore(cfg.db_path) as store:
-                deleted = store.delete_taste_find(find_id)
-            if not deleted:
-                self._send_json(404, {"error": "Find not found"})
+            if path.startswith("/api/listen/moments/"):
+                mid = unquote(path.removeprefix("/api/listen/moments/"))
+                with BroadsheetStore(cfg.db_path) as store:
+                    deleted = store.delete_listen_moment(mid)
+                if not deleted:
+                    self._send_json(404, {"error": "Moment not found"})
+                    return
+                self._send_json(200, {"deleted": mid})
                 return
-            self._send_json(200, {"deleted": find_id})
+            if path.startswith("/api/listen/"):
+                ep_id = unquote(path.removeprefix("/api/listen/"))
+                with BroadsheetStore(cfg.db_path) as store:
+                    deleted = store.delete_listen_episode(ep_id)
+                if not deleted:
+                    self._send_json(404, {"error": "Episode not found"})
+                    return
+                self._send_json(200, {"deleted": ep_id})
+                return
+            self._send_json(404, {"error": "Not found"})
 
     return Handler
 

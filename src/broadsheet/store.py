@@ -63,6 +63,19 @@ CREATE TABLE IF NOT EXISTS actions (
     url TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_actions_created ON actions(created_at DESC);
+CREATE TABLE IF NOT EXISTS listen_episodes (
+    id TEXT PRIMARY KEY, title TEXT NOT NULL, channel TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '',
+    audio_url TEXT NOT NULL DEFAULT '', audio_path TEXT NOT NULL DEFAULT '', vtt_path TEXT NOT NULL DEFAULT '',
+    duration_sec INTEGER NOT NULL DEFAULT 0, position_sec REAL NOT NULL DEFAULT 0, listened_sec REAL NOT NULL DEFAULT 0,
+    played INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'ready', error_msg TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, last_played_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS listen_moments (
+    id TEXT PRIMARY KEY, episode_id TEXT NOT NULL, time_sec REAL NOT NULL, quote TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+    FOREIGN KEY (episode_id) REFERENCES listen_episodes(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_listen_moments_ep ON listen_moments(episode_id, time_sec ASC);
 """
 
 HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
@@ -389,3 +402,107 @@ class BroadsheetStore:
     def recent_actions(self, days: int = 14, limit: int = 50) -> list[dict[str, Any]]:
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat().replace("+00:00", "Z")
         return [dict(r) for r in self._conn.execute("SELECT action_type, doc_id, title, url, created_at FROM actions WHERE created_at >= ? ORDER BY created_at DESC LIMIT ?", (cutoff, limit)).fetchall()]
+
+    # -- Listen episodes & timestamped moments (real listened_sec tracking + FTS5 indexing) --
+
+    def save_listen_episode(self, ep: dict[str, Any], transcript_plain: str = "") -> dict[str, Any]:
+        now = ep.get("created_at") or utc_now_iso()
+        with self._conn:
+            self._conn.execute(
+                """INSERT INTO listen_episodes(id, title, channel, source_url, audio_url, audio_path, vtt_path, duration_sec, status, error_msg, note, created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     title=excluded.title, channel=excluded.channel, audio_url=excluded.audio_url,
+                     audio_path=CASE WHEN excluded.audio_path!='' THEN excluded.audio_path ELSE listen_episodes.audio_path END,
+                     vtt_path=CASE WHEN excluded.vtt_path!='' THEN excluded.vtt_path ELSE listen_episodes.vtt_path END,
+                     duration_sec=CASE WHEN excluded.duration_sec>0 THEN excluded.duration_sec ELSE listen_episodes.duration_sec END,
+                     status=excluded.status, error_msg=excluded.error_msg, note=excluded.note""",
+                (
+                    ep["id"], ep["title"], ep.get("channel", ""), ep.get("source_url", ""),
+                    ep.get("audio_url", ""), ep.get("audio_path", ""), ep.get("vtt_path", ""),
+                    int(ep.get("duration_sec") or 0), ep.get("status", "ready"), ep.get("error_msg", ""),
+                    ep.get("note", ""), now,
+                ),
+            )
+            self._index_doc_tx(
+                f"listen:{ep['id']}", "listen:episode", now[:10], ep["title"],
+                ep.get("source_url") or ep.get("audio_url") or "",
+                f"{ep.get('channel', '')} {ep.get('note', '')}".strip(),
+                (transcript_plain or ep.get("note") or "")[:20_000],
+            )
+        return self.get_listen_episode(ep["id"]) or ep
+
+    def get_listen_episode(self, ep_id: str) -> dict[str, Any] | None:
+        row = self._conn.execute("SELECT * FROM listen_episodes WHERE id=?", (ep_id,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["vtt_url"] = f"/listen/media/{d['vtt_path']}" if d.get("vtt_path") else ""
+        return d
+
+    def list_listen_episodes(self, limit: int = 100) -> list[dict[str, Any]]:
+        rows = self._conn.execute("SELECT * FROM listen_episodes ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["vtt_url"] = f"/listen/media/{d['vtt_path']}" if d.get("vtt_path") else ""
+            out.append(d)
+        return out
+
+    def update_listen_progress(self, ep_id: str, position_sec: float, delta_listened_sec: float = 0.0, played: bool | None = None) -> dict[str, Any] | None:
+        """Record playback position separately from real listened seconds so timestamp jumps never fake listening."""
+        row = self._conn.execute("SELECT * FROM listen_episodes WHERE id=?", (ep_id,)).fetchone()
+        if not row:
+            return None
+        pos = max(0.0, float(position_sec))
+        # Clamp delta per tick to <= 60s so seeking to 30:00 cannot credit 1800s of fake listening.
+        delta = min(60.0, max(0.0, float(delta_listened_sec)))
+        new_played = int(played) if played is not None else int(row["played"])
+        now = utc_now_iso()
+        with self._conn:
+            self._conn.execute(
+                "UPDATE listen_episodes SET position_sec=?, listened_sec=listened_sec+?, played=?, last_played_at=? WHERE id=?",
+                (pos, delta, new_played, now, ep_id),
+            )
+        return self.get_listen_episode(ep_id)
+
+    def delete_listen_episode(self, ep_id: str) -> bool:
+        with self._conn:
+            cur = self._conn.execute("DELETE FROM listen_episodes WHERE id=?", (ep_id,))
+            self._conn.execute("DELETE FROM doc_lookup WHERE doc_id=?", (f"listen:{ep_id}",))
+            self._conn.execute("DELETE FROM docs_fts WHERE doc_id=?", (f"listen:{ep_id}",))
+        return cur.rowcount > 0
+
+    def add_listen_moment(self, moment_id: str, episode_id: str, time_sec: float, quote: str = "", note: str = "") -> dict[str, Any]:
+        ep = self.get_listen_episode(episode_id)
+        if not ep:
+            raise ValueError("Episode not found")
+        now = utc_now_iso()
+        t_sec = max(0.0, float(time_sec))
+        with self._conn:
+            self._conn.execute(
+                """INSERT INTO listen_moments(id, episode_id, time_sec, quote, note, created_at) VALUES (?,?,?,?,?,?)
+                   ON CONFLICT(id) DO UPDATE SET quote=excluded.quote, note=excluded.note""",
+                (moment_id, episode_id, t_sec, quote.strip()[:1000], note.strip()[:1000], now),
+            )
+            mm, ss = divmod(int(t_sec), 60)
+            self._index_doc_tx(
+                f"moment:{moment_id}", "listen:moment", now[:10],
+                f"{ep['title']} [{mm:02d}:{ss:02d}]", ep.get("source_url") or "",
+                quote.strip()[:400], note.strip()[:1000],
+            )
+        return {"id": moment_id, "episode_id": episode_id, "time_sec": t_sec, "quote": quote.strip(), "note": note.strip(), "created_at": now}
+
+    def list_listen_moments(self, episode_id: str = "", limit: int = 200) -> list[dict[str, Any]]:
+        if episode_id:
+            rows = self._conn.execute("SELECT * FROM listen_moments WHERE episode_id=? ORDER BY time_sec ASC LIMIT ?", (episode_id, limit)).fetchall()
+        else:
+            rows = self._conn.execute("SELECT * FROM listen_moments ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def delete_listen_moment(self, moment_id: str) -> bool:
+        with self._conn:
+            cur = self._conn.execute("DELETE FROM listen_moments WHERE id=?", (moment_id,))
+            self._conn.execute("DELETE FROM doc_lookup WHERE doc_id=?", (f"moment:{moment_id}",))
+            self._conn.execute("DELETE FROM docs_fts WHERE doc_id=?", (f"moment:{moment_id}",))
+        return cur.rowcount > 0

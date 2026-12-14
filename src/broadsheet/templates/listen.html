@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfbf9">
+<link rel="icon" href="data:,">
+<link rel="alternate" type="application/rss+xml" title="{{TITLE}} · Listen" href="{{PODCAST_FEED_URL}}">
+<title>{{TITLE}} · Listen</title>
+<script>
+try {
+  var bsTheme = localStorage.getItem("broadsheet-theme");
+  if (bsTheme === "light" || bsTheme === "dark") document.documentElement.setAttribute("data-theme", bsTheme);
+} catch (e) {}
+</script>
+<style>{{INLINE_CSS}}</style>
+</head>
+<body data-empty="false" data-playing="false">
+<a class="skip-link" href="#listen">Skip to the player</a>
+<div class="page">
+
+<header class="ls-masthead">
+  <div class="masthead-bar">
+    <nav class="site-nav" aria-label="Broadsheet">
+      <a href="index.html" data-site-root>Edition</a>
+      <span class="site-nav-sep" aria-hidden="true">·</span>
+      <a href="taste.html" data-site-root>Taste</a>
+      <span class="site-nav-sep" aria-hidden="true">·</span>
+      <a href="listen.html" data-site-root aria-current="page">Listen</a>
+    </nav>
+    <div class="theme-switch" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+      <button type="button" data-theme-set="auto" aria-pressed="true">Auto</button>
+    </div>
+  </div>
+
+  <div class="ls-head">
+    <h1 class="ls-title">Listen</h1>
+    <p class="ls-lede">Talks and episodes you queued from {{TITLE}}, with the transcript running alongside so you can jump to any line.</p>
+    <div class="ls-head-actions">
+      <button type="button" class="ls-primary" id="ls-add-toggle" aria-expanded="false" aria-controls="ls-drawer"><span class="ls-plus" aria-hidden="true">+</span> Add audio</button>
+    </div>
+  </div>
+
+  <div class="ls-meta">
+    <span class="ls-tally" id="ls-tally">0 episodes</span>
+    <span class="ls-mode" id="ls-mode" data-mode="checking">Checking for a running server…</span>
+  </div>
+
+  <div class="ls-feed">
+    <span class="ls-feed-label">Private feed</span>
+    <a class="ls-feed-url" id="ls-feed-url" href="{{PODCAST_FEED_URL}}">{{PODCAST_FEED_URL}}</a>
+    <button type="button" class="ls-quiet-btn ls-feed-copy" id="ls-feed-copy">Copy RSS</button>
+    <span class="ls-feed-hint" id="ls-feed-hint">Paste it into Apple Podcasts, Overcast or Pocket Casts to hear the queue on your phone.</span>
+  </div>
+</header>
+
+<section class="ls-drawer" id="ls-drawer" data-open="false" aria-label="Add audio">
+  <div class="ls-drawer-inner">
+    <form class="ls-add" id="ls-add" novalidate>
+      <div class="ls-add-intro">
+        <p class="ls-add-title">Queue something to hear</p>
+        <p class="ls-add-body">A podcast MP3 or M4A link, or a YouTube talk. YouTube captions come in on their own; paste a .vtt below for anything else.</p>
+      </div>
+      <div class="ls-fields">
+        <label class="ls-field ls-field--wide">
+          <span class="ls-label">Link</span>
+          <input class="ls-input" id="ls-f-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" required>
+        </label>
+        <label class="ls-field">
+          <span class="ls-label">Title</span>
+          <input class="ls-input" id="ls-f-title" name="title" type="text" autocomplete="off" placeholder="Read from the source if left blank">
+        </label>
+        <label class="ls-field">
+          <span class="ls-label">Show or channel</span>
+          <input class="ls-input" id="ls-f-channel" name="channel" type="text" autocomplete="off" placeholder="Optional">
+        </label>
+        <label class="ls-field ls-field--wide">
+          <span class="ls-label">Note</span>
+          <textarea class="ls-textarea" id="ls-f-note" name="note" rows="2" placeholder="Why it is worth the time"></textarea>
+        </label>
+        <label class="ls-field ls-field--wide">
+          <span class="ls-label">Transcript <span aria-hidden="true">·</span> optional .vtt</span>
+          <textarea class="ls-textarea ls-textarea--mono" id="ls-f-vtt" name="vtt_text" rows="3" spellcheck="false" placeholder="WEBVTT&#10;&#10;00:00:00.000 --> 00:00:04.200&#10;First line of the talk"></textarea>
+        </label>
+        <label class="ls-check ls-field--wide">
+          <input type="checkbox" id="ls-f-download" checked>
+          <span>Download the audio so it plays here and in the private feed. YouTube needs yt-dlp; long talks can take a minute.</span>
+        </label>
+        <div class="ls-form-foot ls-field--wide">
+          <button type="submit" class="ls-primary" id="ls-submit">Queue episode</button>
+          <button type="button" class="ls-quiet-btn" id="ls-cancel">Cancel</button>
+          <p class="ls-status" id="ls-add-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<main id="listen" class="ls-main" tabindex="-1">
+  <div class="ls-layout">
+    <aside class="ls-rail" aria-labelledby="ls-queue-title">
+      <div class="ls-section-head">
+        <h2 id="ls-queue-title">Queue</h2>
+        <span class="ls-num" id="ls-queue-count"></span>
+      </div>
+      <ol class="ls-queue" id="ls-queue"></ol>
+    </aside>
+
+    <article class="ls-deck" id="ls-deck" aria-labelledby="ls-ep-title">
+      <div class="ls-ep-head">
+        <p class="ls-kicker" id="ls-kicker"></p>
+        <h2 class="ls-ep-title" id="ls-ep-title"></h2>
+        <p class="ls-ep-note" id="ls-ep-note" hidden></p>
+        <p class="ls-ep-stats" id="ls-ep-stats"></p>
+        <div class="ls-alert" id="ls-alert" role="note" hidden></div>
+      </div>
+
+      <div class="ls-transport" id="ls-transport" aria-label="Player">
+        <div class="ls-scrub" id="ls-scrub" data-disabled="true">
+          <span class="ls-scrub-track"></span>
+          <span class="ls-scrub-buffer" id="ls-buffer"></span>
+          <span class="ls-scrub-fill" id="ls-fill"></span>
+          <span class="ls-scrub-ticks" id="ls-ticks"></span>
+          <span class="ls-scrub-head" id="ls-head"></span>
+          <input type="range" id="ls-seek" min="0" max="1" step="1" value="0" aria-label="Seek" disabled>
+        </div>
+        <div class="ls-controls">
+          <button type="button" class="ls-play" id="ls-play" aria-label="Play" title="Play / pause (Space)" disabled>
+            <svg class="ls-i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+            <svg class="ls-i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+          </button>
+          <span class="ls-clock" id="ls-clock" aria-live="off"><b id="ls-now">00:00</b> / <span id="ls-dur">00:00</span></span>
+          <div class="ls-keys" role="group" aria-label="Playback controls">
+            <button type="button" class="ls-key" id="ls-back" title="Back 15 seconds (J)" aria-label="Back 15 seconds" disabled>−15<small class="ls-unit">s</small></button>
+            <button type="button" class="ls-key" id="ls-fwd" title="Forward 30 seconds (L)" aria-label="Forward 30 seconds" disabled>+30<small class="ls-unit">s</small></button>
+            <button type="button" class="ls-key" id="ls-rate" title="Playback speed" aria-label="Playback speed 1×" disabled>1×</button>
+            <button type="button" class="ls-key" id="ls-sleep" title="Sleep timer" aria-label="Sleep timer off" data-on="false" disabled><small>Sleep</small><span id="ls-sleep-label">Off</span></button>
+            <button type="button" class="ls-key ls-toggle" id="ls-played" title="Mark played" aria-pressed="false" disabled>Played</button>
+          </div>
+        </div>
+        <p class="ls-transport-note" id="ls-transport-note"></p>
+      </div>
+
+      <section class="ls-transcript" aria-labelledby="ls-tr-title">
+        <div class="ls-section-head">
+          <h3 id="ls-tr-title">Transcript</h3>
+          <span class="ls-hints" aria-hidden="true"><kbd>Space</kbd> play · <kbd>J</kbd> −15 · <kbd>L</kbd> +30 · <kbd>M</kbd> save line</span>
+        </div>
+        <div class="ls-tr-tools" id="ls-tr-tools" role="search">
+          <label class="ls-search">
+            <span class="ls-search-glyph" aria-hidden="true">⌕</span>
+            <span class="ls-sr">Search the transcript</span>
+            <input type="search" id="ls-q" autocomplete="off" spellcheck="false" placeholder="Search the transcript">
+            <kbd class="ls-kbd" aria-hidden="true">/</kbd>
+          </label>
+          <span class="ls-tr-count" id="ls-tr-count" aria-live="polite"></span>
+        </div>
+        <ol class="ls-cues" id="ls-cues" aria-label="Transcript lines"></ol>
+        <div class="ls-tr-empty" id="ls-tr-empty" hidden></div>
+      </section>
+
+      <section class="ls-moments" aria-labelledby="ls-mo-title">
+        <div class="ls-section-head">
+          <h3 id="ls-mo-title">Moments</h3>
+          <span class="ls-num" id="ls-mo-count"></span>
+        </div>
+        <ol class="ls-moment-list" id="ls-moment-list"></ol>
+        <p class="ls-moments-empty" id="ls-moments-empty" hidden>Hover any transcript line and choose Save moment, or press M while it plays. Saved lines land here with their timestamp.</p>
+      </section>
+
+      <div class="ls-deck-foot">
+        <p class="ls-readonly" id="ls-readonly" hidden>This is a saved offline copy. Run <code>broadsheet serve</code> and open Listen there to play audio, save moments or remove episodes.</p>
+        <button type="button" class="ls-danger" id="ls-delete" data-armed="false">Remove episode</button>
+      </div>
+    </article>
+  </div>
+
+  <section class="ls-empty" aria-labelledby="ls-empty-title">
+    <div class="ls-empty-plate" aria-hidden="true">
+      <span><strong>Track 00</strong>Nothing loaded</span>
+      <span class="ls-wave"></span>
+      <span>00:00 / 00:00</span>
+    </div>
+    <div>
+      <h2 class="ls-empty-title" id="ls-empty-title">Nothing queued. Add the first talk worth an hour of your attention.</h2>
+      <p class="ls-empty-body">Each episode keeps its audio, transcript and the lines you mark, and plays wherever you left off. Three ways in:</p>
+      <ol class="ls-paths">
+        <li><span class="ls-path-title">Paste a link here</span><span class="ls-path-body">Choose <strong>+ Add audio</strong> and drop in a podcast MP3, an M4A, or a YouTube talk.</span></li>
+        <li><span class="ls-path-title">From the terminal</span><span class="ls-path-body"><code>broadsheet listen add &lt;url&gt; --download</code></span></li>
+        <li><span class="ls-path-title">On your phone</span><span class="ls-path-body">Copy the private feed above into Apple Podcasts, Overcast or Pocket Casts. New episodes show up there too.</span></li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer class="ls-foot">
+  <span>{{TITLE}} · Listen</span>
+  <span><a href="index.html" data-site-root>Back to today’s edition</a></span>
+</footer>
+
+</div>
+
+<audio id="ls-audio" preload="metadata"></audio>
+<button type="button" class="ls-follow" id="ls-follow" data-show="false">Back to the spoken line</button>
+<div class="ls-toast" id="ls-toast" role="status" aria-live="polite" data-show="false"></div>
+
+<script id="listen-bootstrap" type="application/json">{{LISTEN_BOOTSTRAP_JSON}}</script>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var body = document.body;
+  var $ = function (id) { return document.getElementById(id); };
+  var audio = $("ls-audio");
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- Theme (same key and behaviour as the edition) ---------- */
+  var themeButtons = Array.prototype.slice.call(document.querySelectorAll("[data-theme-set]"));
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  function store(key, value) {
+    try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {}
+  }
+  function recall(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function applyTheme(mode) {
+    if (mode === "light" || mode === "dark") root.setAttribute("data-theme", mode); else root.removeAttribute("data-theme");
+    themeButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-set") === mode)); });
+    if (themeMeta) themeMeta.setAttribute("content", getComputedStyle(document.body).backgroundColor);
+  }
+  themeButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var mode = b.getAttribute("data-theme-set");
+      store("broadsheet-theme", mode === "auto" ? null : mode);
+      applyTheme(mode);
+    });
+  });
+  applyTheme(root.getAttribute("data-theme") || "auto");
+  var mq = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  if (mq && mq.addEventListener) mq.addEventListener("change", function () { applyTheme(root.getAttribute("data-theme") || "auto"); });
+  window.addEventListener("storage", function (e) {
+    if (e.key === "broadsheet-theme") applyTheme(e.newValue === "light" || e.newValue === "dark" ? e.newValue : "auto");
+  });
+
+  /* ---------- Paths: work from /listen, /listen/, /listen.html, a sub-path, or file:// ---------- */
+  var path = location.pathname;
+  var isHttp = /^https?:$/.test(location.protocol);
+  if (/\/listen\/$/.test(path)) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-site-root]"), function (a) { a.setAttribute("href", "../" + a.getAttribute("href")); });
+  }
+  var base = path.replace(/\/listen(\.html)?\/?$/, "").replace(/\/$/, "");
+  var API = base + "/api/listen";
+  function mediaSrc(u) {
+    if (!u) return "";
+    if (u.charAt(0) === "/" && u.charAt(1) !== "/") return isHttp ? base + u : "";
+    return /^https?:/i.test(u) ? u : "";
+  }
+
+  /* ---------- Small helpers ---------- */
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "text") n.textContent = v;
+      else n.setAttribute(k, v === true ? "" : v);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function num(v) { var n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; }
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+  function clock(sec, long) {
+    sec = Math.max(0, Math.floor(num(sec)));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return (long || h ? h + ":" + two(m) : two(m)) + ":" + two(s);
+  }
+  function spoken(sec) {
+    sec = Math.round(num(sec));
+    if (sec < 60) return sec + " sec";
+    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    if (m === 60) { h += 1; m = 0; }
+    return h ? h + " hr" + (m ? " " + m + " min" : "") : m + " min";
+  }
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function fmtDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    return m ? parseInt(m[3], 10) + " " + MONTHS[parseInt(m[2], 10) - 1] + " " + m[1] : "";
+  }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function domainOf(u) {
+    try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; }
+  }
+  function titleOf(ep) { return ep.title || domainOf(ep.source_url) || "Untitled episode"; }
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function isTyping(t) {
+    return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && t.type !== "range");
+  }
+
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $("ls-toast");
+    t.textContent = msg;
+    t.setAttribute("data-show", "true");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.setAttribute("data-show", "false"); }, 2800);
+  }
+  function setStatus(node, tone, msg) {
+    node.setAttribute("data-tone", tone || "");
+    node.textContent = msg || "";
+  }
+  function offlineMsg() {
+    return isHttp ? "The server is not answering. Start broadsheet serve and reload." : "This is an offline copy. Run broadsheet serve to change Listen.";
+  }
+
+  /* ---------- VTT (same rules as listen.parse_vtt) ---------- */
+  var TS_RE = /(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?\s*-->\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?/;
+  function tsec(h, m, s, ms) { return (parseInt(h || "0", 10) * 3600) + parseInt(m, 10) * 60 + parseInt(s, 10) + parseInt(((ms || "0") + "00").slice(0, 3), 10) / 1000; }
+  var decoder = document.createElement("textarea");
+  function parseVtt(text) {
+    var lines = String(text || "").replace(/\r\n?/g, "\n").split("\n"), out = [], i = 0;
+    while (i < lines.length) {
+      var m = TS_RE.exec(lines[i]);
+      if (!m) { i++; continue; }
+      var start = tsec(m[1], m[2], m[3], m[4]), end = tsec(m[5], m[6], m[7], m[8]), buf = [];
+      i++;
+      while (i < lines.length && lines[i].trim()) {
+        decoder.innerHTML = lines[i].replace(/<[^>]+>/g, "");
+        var clean = decoder.value.trim();
+        if (clean) buf.push(clean);
+        i++;
+      }
+      var txt = buf.join(" ").trim();
+      if (txt) out.push({ start: start, end: end, text: txt });
+    }
+    return out;
+  }
+
+  /* ---------- State ---------- */
+  var boot = { episodes: [], moments: [] };
+  try {
+    var parsed = JSON.parse($("listen-bootstrap").textContent || "{}");
+    if (parsed && typeof parsed === "object") boot = parsed;
+  } catch (e) { /* unrendered template or empty copy: start empty */ }
+
+  function cleanEps(list) { return (Array.isArray(list) ? list : []).filter(function (e) { return e && e.id; }); }
+  function cleanMoments(list) { return (Array.isArray(list) ? list : []).filter(function (m) { return m && m.id && m.episode_id; }); }
+
+  var RATES = [1, 1.25, 1.5, 2];
+  var SLEEPS = ["off", 15, 30, "end"];
+  var S = {
+    eps: cleanEps(boot.episodes),
+    moments: cleanMoments(boot.moments),
+    live: false,
+    cur: null,
+    cues: [],
+    cueNodes: [],
+    active: -1,
+    follow: true,
+    q: "",
+    rate: RATES.indexOf(parseFloat(recall("broadsheet-listen-rate"))) >= 0 ? parseFloat(recall("broadsheet-listen-rate")) : 1,
+    sleep: "off",
+    sleepAt: 0,
+    pendingSeek: null,
+    lastT: null,
+    delta: 0,
+    lastSentPos: -1,
+    dragging: false,
+    raf: 0
+  };
+
+  function epById(id) { for (var i = 0; i < S.eps.length; i++) if (S.eps[i].id === id) return S.eps[i]; return null; }
+  function momentsOf(id) {
+    return S.moments.filter(function (m) { return m.episode_id === id; })
+      .sort(function (a, b) { return num(a.time_sec) - num(b.time_sec); });
+  }
+  function lastCueEnd(ep) { var c = ep && ep.cues; return c && c.length ? num(c[c.length - 1].end) : 0; }
+  function durOf(ep) {
+    if (ep && ep === S.cur && isFinite(audio.duration) && audio.duration > 0) return audio.duration;
+    return num(ep && ep.duration_sec) || lastCueEnd(ep);
+  }
+  function hasAudio(ep) { return !!(ep && mediaSrc(ep.audio_url)); }
+
+  /* ---------- Network ---------- */
+  function api(method, url, payload, keepalive) {
+    var opts = { method: method, headers: { "Accept": "application/json" }, credentials: "same-origin" };
+    if (payload !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(payload);
+    }
+    if (keepalive) opts.keepalive = true;
+    return fetch(url, opts).then(function (res) {
+      return res.text().then(function (txt) {
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+        if (!res.ok) {
+          var msg = (data && data.error) || ("Server answered " + res.status + (res.statusText ? " " + res.statusText : ""));
+          throw new Error(msg);
+        }
+        if (!data) throw new Error("Server sent an empty answer.");
+        return data;
+      });
+    });
+  }
+
+  /* ---------- Tally + mode ---------- */
+  function renderTally() {
+    var n = S.eps.length;
+    var unplayed = S.eps.filter(function (e) { return !Number(e.played) && e.status !== "error"; }).length;
+    var parts = [plural(n, "episode", "episodes")];
+    if (n) parts.push(unplayed + " unplayed");
+    if (S.moments.length) parts.push(plural(S.moments.length, "moment", "moments"));
+    $("ls-tally").textContent = parts.join(" · ");
+    $("ls-queue-count").textContent = n ? String(n) : "";
+    body.setAttribute("data-empty", n ? "false" : "true");
+  }
+  function setMode(mode) {
+    var m = $("ls-mode");
+    m.setAttribute("data-mode", mode);
+    m.textContent = mode === "live" ? "Live from broadsheet serve" : isHttp ? "Server not answering · showing the saved copy" : "Offline copy · read only";
+    $("ls-submit").disabled = mode !== "live";
+    $("ls-readonly").hidden = mode === "live";
+    $("ls-delete").disabled = mode !== "live";
+    $("ls-played").disabled = mode !== "live" || !S.cur;
+    renderMoments();
+  }
+
+  /* ---------- Private feed ---------- */
+  var feedA = $("ls-feed-url");
+  var feedHref = feedA.getAttribute("href") || "/podcast.xml";
+  var feedAbs = /^https?:/i.test(feedHref) ? feedHref : isHttp ? location.origin + base + "/podcast.xml" : "";
+  if (feedAbs) { feedA.setAttribute("href", feedAbs); feedA.textContent = feedAbs.replace(/^https?:\/\//, ""); }
+  if (!feedAbs) {
+    $("ls-feed-copy").disabled = true;
+    $("ls-feed-hint").textContent = "Run broadsheet serve to get a feed address your phone can reach.";
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var ta = el("textarea", { readonly: true, style: "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0" });
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      ta.remove();
+      if (ok) resolve(); else reject(new Error("copy failed"));
+    });
+  }
+  $("ls-feed-copy").addEventListener("click", function () {
+    var btn = this;
+    copyText(feedAbs).then(function () {
+      btn.textContent = "Copied";
+      btn.setAttribute("data-done", "true");
+      toast("Feed address copied. Add it in your podcast app as a show by URL.");
+      setTimeout(function () { btn.textContent = "Copy RSS"; btn.removeAttribute("data-done"); }, 2200);
+    }).catch(function () {
+      var r = document.createRange();
+      r.selectNodeContents(feedA);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      toast("Your browser blocked copying. The address is selected; press Ctrl+C.");
+    });
+  });
+
+  /* ---------- Queue rail ---------- */
+  function queueMeta(ep) {
+    var bits = [];
+    if (ep.channel) bits.push(ep.channel);
+    var d = durOf(ep);
+    if (d) bits.push(clock(d));
+    if (Number(ep.played)) bits.push("Played");
+    else if (num(ep.position_sec) > 5 && d) bits.push(spoken(Math.max(0, d - num(ep.position_sec))) + " left");
+    return bits.join(" · ");
+  }
+  function renderQueue() {
+    var list = $("ls-queue");
+    list.textContent = "";
+    S.eps.forEach(function (ep, i) {
+      var d = durOf(ep);
+      var pct = Number(ep.played) ? 100 : d ? Math.min(100, (num(ep.position_sec) / d) * 100) : 0;
+      var meta = el("span", { "class": "ls-q-meta" }, [el("span", { text: queueMeta(ep) })]);
+      if (ep.status === "error" || ep.status === "queued") {
+        meta.insertBefore(el("span", { "class": "ls-badge", "data-status": ep.status, text: ep.status === "error" ? "Failed" : "Fetching" }), meta.firstChild);
+      }
+      var n = momentsOf(ep.id).length;
+      if (n) meta.appendChild(el("span", { text: plural(n, "moment", "moments") }));
+      var bar = el("span", { "class": "ls-q-bar", "aria-hidden": "true" }, [el("span", { style: "width:" + pct.toFixed(2) + "%" })]);
+      var btn = el("button", {
+        type: "button",
+        "class": "ls-q",
+        "data-id": ep.id,
+        "data-played": Number(ep.played) ? "true" : "false",
+        "aria-current": S.cur && S.cur.id === ep.id ? "true" : "false"
+      }, [
+        el("span", { "class": "ls-q-num", "aria-hidden": "true" }, [
+          el("span", { "class": "ls-q-n", text: two(i + 1) }),
+          el("span", { "class": "ls-eq" }, [el("i"), el("i"), el("i")])
+        ]),
+        el("span", { "class": "ls-q-body" }, [el("span", { "class": "ls-q-title", text: titleOf(ep) }), meta, bar])
+      ]);
+      btn.addEventListener("click", function () {
+        if (S.cur && S.cur.id === ep.id) { togglePlay(); return; }
+        loadEpisode(ep.id, { autoplay: hasAudio(ep) });
+        if (window.matchMedia("(max-width: 959px)").matches) $("ls-deck").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      });
+      list.appendChild(el("li", null, [btn]));
+    });
+  }
+  function updateQueueRow(ep) {
+    var btn = document.querySelector('.ls-q[data-id="' + (window.CSS && CSS.escape ? CSS.escape(ep.id) : ep.id) + '"]');
+    if (!btn) return;
+    var d = durOf(ep);
+    var pct = Number(ep.played) ? 100 : d ? Math.min(100, (num(ep.position_sec) / d) * 100) : 0;
+    var fill = btn.querySelector(".ls-q-bar span");
+    if (fill) fill.style.width = pct.toFixed(2) + "%";
+    var first = btn.querySelector(".ls-q-meta > span:not(.ls-badge)");
+    if (first) first.textContent = queueMeta(ep);
+    btn.setAttribute("data-played", Number(ep.played) ? "true" : "false");
+  }
+
+  /* ---------- Deck ---------- */
+  function renderHead() {
+    var ep = S.cur;
+    var k = $("ls-kicker");
+    k.textContent = "";
+    if (ep.channel) k.appendChild(el("span", { text: ep.channel }));
+    if (ep.created_at) k.appendChild(el("span", null, ["Added ", el("time", { datetime: ep.created_at, text: fmtDate(ep.created_at) })]));
+    if (/^https?:/i.test(ep.source_url || "")) {
+      k.appendChild(el("a", { href: ep.source_url, target: "_blank", rel: "noopener noreferrer", text: (domainOf(ep.source_url) || "Source") + " ↗" }));
+    }
+    $("ls-ep-title").textContent = titleOf(ep);
+    var note = $("ls-ep-note");
+    note.textContent = ep.note || "";
+    note.hidden = !ep.note;
+    renderStats();
+
+    var alertBox = $("ls-alert");
+    alertBox.textContent = "";
+    alertBox.removeAttribute("data-tone");
+    if (ep.status === "error") {
+      alertBox.appendChild(el("strong", { text: "The audio could not be fetched." }));
+      alertBox.appendChild(el("span", { text: ep.error_msg || "The server did not say why." }));
+      alertBox.hidden = false;
+    } else if (ep.status === "queued") {
+      alertBox.setAttribute("data-tone", "quiet");
+      alertBox.appendChild(el("strong", { text: "Still fetching." }));
+      alertBox.appendChild(el("span", { text: "The audio is not here yet. Reload in a minute." }));
+      alertBox.hidden = false;
+    } else {
+      alertBox.hidden = true;
+    }
+  }
+  function renderStats() {
+    var ep = S.cur, s = $("ls-ep-stats");
+    if (!ep) return;
+    s.textContent = "";
+    var heard = num(ep.listened_sec);
+    s.appendChild(el("span", null, ["Heard ", el("b", { text: heard ? spoken(heard) : "nothing yet" })]));
+    var d = durOf(ep);
+    if (d) s.appendChild(el("span", null, ["Runs ", el("b", { text: clock(d) })]));
+    if (S.cues.length) s.appendChild(el("span", { text: plural(S.cues.length, "line", "lines") }));
+  }
+
+  /* ---------- Transport ---------- */
+  var seek = $("ls-seek");
+  function setTransportEnabled(on) {
+    ["ls-play", "ls-back", "ls-fwd", "ls-rate", "ls-sleep"].forEach(function (id) { $(id).disabled = !on; });
+    seek.disabled = !on;
+    $("ls-scrub").setAttribute("data-disabled", on ? "false" : "true");
+    $("ls-played").disabled = !S.live || !S.cur;
+  }
+  function transportNote() {
+    var ep = S.cur, n = $("ls-transport-note");
+    if (!ep) { n.textContent = ""; return; }
+    if (hasAudio(ep)) n.textContent = "";
+    else if (ep.audio_url && !isHttp) n.textContent = "Audio plays from broadsheet serve. This offline copy keeps the transcript and your moments.";
+    else if (ep.status === "error") n.textContent = "No audio to play. The transcript still works; open the source to listen there.";
+    else n.textContent = "No audio file for this one yet. Queue it again with Download checked, or open the source.";
+  }
+  function renderRate() {
+    var b = $("ls-rate");
+    b.textContent = S.rate + "×";
+    b.setAttribute("aria-label", "Playback speed " + S.rate + "×");
+    b.setAttribute("data-on", S.rate !== 1 ? "true" : "false");
+    audio.playbackRate = S.rate;
+    audio.defaultPlaybackRate = S.rate;
+  }
+  function renderSleep() {
+    var label = $("ls-sleep-label"), b = $("ls-sleep");
+    var narrow = window.matchMedia("(max-width: 559px)").matches;
+    var txt = S.sleep === "off" ? (narrow ? "Sleep" : "Off") : S.sleep === "end" ? "End" : clock(Math.max(0, (S.sleepAt - Date.now()) / 1000));
+    label.textContent = txt;
+    b.setAttribute("data-on", S.sleep === "off" ? "false" : "true");
+    b.setAttribute("aria-label", S.sleep === "off" ? "Sleep timer off" : S.sleep === "end" ? "Sleep at the end of this episode" : "Sleep in " + txt);
+  }
+  function renderPlayed() {
+    var b = $("ls-played"), on = !!(S.cur && Number(S.cur.played));
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.title = on ? "Played. Click to mark as not played" : "Mark played";
+  }
+  function renderTicks() {
+    var t = $("ls-ticks");
+    t.textContent = "";
+    if (!S.cur) return;
+    var d = durOf(S.cur);
+    if (!d) return;
+    momentsOf(S.cur.id).forEach(function (m) {
+      var p = Math.min(100, Math.max(0, (num(m.time_sec) / d) * 100));
+      t.appendChild(el("i", { style: "left:" + p.toFixed(3) + "%" }));
+    });
+  }
+  function currentTime() {
+    if (!S.cur) return 0;
+    if (hasAudio(S.cur) && (audio.readyState > 0 || S.pendingSeek === null)) return audio.currentTime || 0;
+    return S.pendingSeek !== null ? S.pendingSeek : num(S.cur.position_sec);
+  }
+  function paint() {
+    if (!S.cur) return;
+    var d = durOf(S.cur), t = currentTime();
+    var long = d >= 3600;
+    var pct = d ? Math.min(100, (t / d) * 100) : 0;
+    $("ls-fill").style.width = pct + "%";
+    $("ls-head").style.left = pct + "%";
+    $("ls-now").textContent = clock(t, long);
+    $("ls-dur").textContent = d ? clock(d, long) : "--:--";
+    var max = Math.max(1, Math.round(d));
+    if (seek.max !== String(max)) seek.max = String(max);
+    if (!S.dragging) seek.value = String(Math.round(t));
+    seek.setAttribute("aria-valuetext", spoken(t) + " of " + (d ? spoken(d) : "unknown length"));
+    syncCue(t);
+  }
+  function loop() {
+    paint();
+    S.raf = audio.paused ? 0 : requestAnimationFrame(loop);
+  }
+  function seekTo(t, play) {
+    if (!S.cur) return;
+    var d = durOf(S.cur);
+    t = Math.max(0, d ? Math.min(t, d - 0.25) : t);
+    if (!hasAudio(S.cur)) return;
+    if (audio.readyState > 0) audio.currentTime = t; else S.pendingSeek = t;
+    S.follow = true;
+    $("ls-follow").setAttribute("data-show", "false");
+    paint();
+    if (play && audio.paused) playNow();
+  }
+  function playNow() {
+    if (!S.cur || !hasAudio(S.cur)) return;
+    var p = audio.play();
+    if (p && p.catch) p.catch(function (err) {
+      if (err && err.name === "NotAllowedError") return;
+      toast("This audio would not play: " + (err && err.message ? err.message : "the browser refused it."));
+    });
+  }
+  function togglePlay() {
+    if (!S.cur || !hasAudio(S.cur)) return;
+    if (audio.paused) playNow(); else audio.pause();
+  }
+  function skip(by) { seekTo(currentTime() + by); }
+
+  $("ls-play").addEventListener("click", togglePlay);
+  $("ls-back").addEventListener("click", function () { skip(-15); });
+  $("ls-fwd").addEventListener("click", function () { skip(30); });
+  $("ls-rate").addEventListener("click", function () {
+    S.rate = RATES[(RATES.indexOf(S.rate) + 1) % RATES.length];
+    store("broadsheet-listen-rate", S.rate === 1 ? null : String(S.rate));
+    renderRate();
+  });
+  var sleepTick = 0;
+  $("ls-sleep").addEventListener("click", function () {
+    S.sleep = SLEEPS[(SLEEPS.indexOf(S.sleep) + 1) % SLEEPS.length];
+    clearInterval(sleepTick);
+    if (typeof S.sleep === "number") {
+      S.sleepAt = Date.now() + S.sleep * 60000;
+      sleepTick = setInterval(function () {
+        if (Date.now() >= S.sleepAt) {
+          audio.pause();
+          S.sleep = "off";
+          clearInterval(sleepTick);
+          toast("Sleep timer paused playback.");
+        }
+        renderSleep();
+      }, 1000);
+    }
+    renderSleep();
+  });
+  $("ls-played").addEventListener("click", function () {
+    if (!S.cur) return;
+    if (!S.live) { toast(offlineMsg()); return; }
+    var ep = S.cur, was = Number(ep.played), next = was ? 0 : 1;
+    ep.played = next;
+    renderPlayed();
+    updateQueueRow(ep);
+    renderTally();
+    sendProgress({ played: !!next }).then(function (ok) {
+      if (ok) return;
+      ep.played = was;
+      renderPlayed();
+      updateQueueRow(ep);
+      renderTally();
+    });
+  });
+
+  seek.addEventListener("pointerdown", function () { S.dragging = true; });
+  ["pointerup", "pointercancel"].forEach(function (t) { seek.addEventListener(t, function () { S.dragging = false; }); });
+  seek.addEventListener("input", function () {
+    var t = parseFloat(seek.value) || 0;
+    var d = durOf(S.cur);
+    $("ls-now").textContent = clock(t, d >= 3600);
+    if (!S.dragging) seekTo(t);
+  });
+  seek.addEventListener("change", function () { S.dragging = false; seekTo(parseFloat(seek.value) || 0); });
+  seek.addEventListener("keydown", function (e) {
+    var step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30 }[e.key];
+    if (step) { e.preventDefault(); skip(step); }
+  });
+
+  /* ---------- Real listening time (never from seeks) ---------- */
+  function sendProgress(extra, keepalive) {
+    if (!S.live || !S.cur) return Promise.resolve(false);
+    var ep = S.cur;
+    var pos = Math.round(currentTime() * 10) / 10;
+    var delta = Math.min(60, Math.round(S.delta * 10) / 10);
+    var payload = { id: ep.id, position_sec: pos, delta_listened_sec: delta };
+    if (extra && typeof extra.played === "boolean") payload.played = extra.played;
+    if (!extra && delta < 0.5 && Math.abs(pos - S.lastSentPos) < 1) return Promise.resolve(true);
+    S.delta = Math.max(0, S.delta - delta);
+    S.lastSentPos = pos;
+    ep.position_sec = pos;
+    ep.listened_sec = num(ep.listened_sec) + delta;
+    return api("POST", API + "/progress", payload, keepalive).then(function (data) {
+      if (data && data.episode && data.episode.id === ep.id) {
+        ep.listened_sec = num(data.episode.listened_sec);
+        ep.played = data.episode.played;
+      }
+      if (ep === S.cur) renderStats();
+      return true;
+    }).catch(function (err) {
+      S.delta += delta;
+      ep.listened_sec = Math.max(0, num(ep.listened_sec) - delta);
+      if (extra) toast("Could not save: " + err.message);
+      return false;
+    });
+  }
+  var progressTick = 0;
+  audio.addEventListener("playing", function () {
+    S.lastT = audio.currentTime;
+    body.setAttribute("data-playing", "true");
+    $("ls-play").setAttribute("aria-label", "Pause");
+    clearInterval(progressTick);
+    progressTick = setInterval(function () { sendProgress(); }, 15000);
+    if (!S.raf) S.raf = requestAnimationFrame(loop);
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+    var list = $("ls-cues");
+    if (S.follow && !S.q && S.cues.length && list.getBoundingClientRect().top < window.innerHeight) {
+      var at = cueIndexAt(audio.currentTime);
+      if (at >= 0 && S.cueNodes[at]) scrollToCue(S.cueNodes[at].li);
+    }
+  });
+  audio.addEventListener("pause", function () {
+    S.lastT = null;
+    body.setAttribute("data-playing", "false");
+    $("ls-play").setAttribute("aria-label", "Play");
+    clearInterval(progressTick);
+    sendProgress();
+    paint();
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+  });
+  audio.addEventListener("timeupdate", function () {
+    var t = audio.currentTime;
+    if (!audio.paused && !audio.seeking) {
+      if (S.lastT !== null) {
+        var d = t - S.lastT;
+        if (d > 0 && d < 4) S.delta += d;
+      }
+      S.lastT = t;
+    }
+    if (audio.paused) paint();
+  });
+  audio.addEventListener("seeking", function () { S.lastT = null; });
+  audio.addEventListener("seeked", function () { S.lastT = audio.paused ? null : audio.currentTime; paint(); });
+  audio.addEventListener("loadedmetadata", function () {
+    if (S.pendingSeek !== null) {
+      var d = audio.duration;
+      audio.currentTime = isFinite(d) && d > 0 ? Math.min(S.pendingSeek, Math.max(0, d - 0.25)) : S.pendingSeek;
+      S.pendingSeek = null;
+    }
+    renderRate();
+    renderStats();
+    renderTicks();
+    if (S.cur) updateQueueRow(S.cur);
+    paint();
+  });
+  audio.addEventListener("progress", function () {
+    var b = audio.buffered, d = audio.duration;
+    if (!b || !b.length || !isFinite(d) || !d) return;
+    var end = 0;
+    for (var i = 0; i < b.length; i++) if (b.start(i) <= audio.currentTime + 0.5) end = Math.max(end, b.end(i));
+    $("ls-buffer").style.width = Math.min(100, (end / d) * 100) + "%";
+  });
+  audio.addEventListener("error", function () {
+    if (!S.cur || !audio.getAttribute("src")) return;
+    body.setAttribute("data-playing", "false");
+    $("ls-transport-note").textContent = "The audio file did not load (" + (audio.error && audio.error.code === 4 ? "missing or unsupported" : "network error") + "). The transcript still works.";
+  });
+  audio.addEventListener("ended", function () {
+    var ep = S.cur;
+    if (!ep) return;
+    ep.played = 1;
+    sendProgress({ played: true });
+    renderPlayed();
+    updateQueueRow(ep);
+    renderTally();
+    if (S.sleep === "end") {
+      S.sleep = "off";
+      renderSleep();
+      toast("Sleep timer stopped at the end of the episode.");
+      return;
+    }
+    var idx = S.eps.indexOf(ep), next = null;
+    for (var i = idx + 1; i < S.eps.length; i++) {
+      if (!Number(S.eps[i].played) && hasAudio(S.eps[i]) && S.eps[i].status !== "error") { next = S.eps[i]; break; }
+    }
+    if (next) {
+      toast("Up next: " + titleOf(next));
+      loadEpisode(next.id, { autoplay: true });
+    }
+  });
+  function flushHard() { if (S.cur && !audio.paused) sendProgress(null, true); }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flushHard(); });
+  window.addEventListener("pagehide", flushHard);
+
+  /* ---------- Transcript ---------- */
+  function cueIndexAt(t) {
+    var c = S.cues, lo = 0, hi = c.length - 1, ans = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (num(c[mid].start) <= t + 0.05) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return ans;
+  }
+  function savedSet() {
+    var set = {};
+    if (S.cur) momentsOf(S.cur.id).forEach(function (m) { set[Math.round(num(m.time_sec) * 10)] = true; });
+    return set;
+  }
+  function paintCueText(node, text) {
+    node.textContent = "";
+    if (!S.q) { node.textContent = text; return; }
+    var re = new RegExp("(" + escRe(S.q) + ")", "ig"), last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) node.appendChild(document.createTextNode(text.slice(last, m.index)));
+      node.appendChild(el("mark", { text: m[0] }));
+      last = m.index + m[0].length;
+      if (!m[0].length) re.lastIndex++;
+    }
+    if (last < text.length) node.appendChild(document.createTextNode(text.slice(last)));
+  }
+  function renderCues() {
+    var list = $("ls-cues"), empty = $("ls-tr-empty");
+    list.textContent = "";
+    S.cueNodes = [];
+    S.active = -1;
+    var long = durOf(S.cur) >= 3600 || lastCueEnd(S.cur) >= 3600;
+    var saved = savedSet();
+    var frag = document.createDocumentFragment();
+    var playable = hasAudio(S.cur);
+    S.cues.forEach(function (c, i) {
+      var text = el("span", { "class": "ls-cue-text" });
+      paintCueText(text, c.text);
+      var seekBtn = el("button", { type: "button", "class": "ls-cue-seek", title: playable ? "Play from " + clock(c.start, long) : null }, [
+        el("span", { "class": "ls-cue-time", text: clock(c.start, long) }),
+        text
+      ]);
+      var save = el("button", { type: "button", "class": "ls-cue-save", "aria-label": "Save moment at " + clock(c.start, long), text: "Save moment" });
+      var li = el("li", { "class": "ls-cue", "data-i": String(i), "data-saved": saved[Math.round(num(c.start) * 10)] ? "true" : "false" }, [seekBtn, save]);
+      if (li.getAttribute("data-saved") === "true") { save.textContent = "Saved"; save.setAttribute("data-done", "true"); }
+      seekBtn.addEventListener("click", function () {
+        pick(li);
+        if (playable) seekTo(num(c.start), true);
+      });
+      save.addEventListener("click", function (e) { e.stopPropagation(); saveMoment(i, save); });
+      S.cueNodes.push({ li: li, text: text });
+      frag.appendChild(li);
+    });
+    list.appendChild(frag);
+    empty.hidden = !!S.cues.length;
+    $("ls-tr-tools").hidden = !S.cues.length;
+    applyFilter();
+    syncCue(currentTime(), true);
+  }
+  var picked = null;
+  function pick(li) {
+    if (picked && picked !== li) picked.removeAttribute("data-picked");
+    picked = li;
+    li.setAttribute("data-picked", "true");
+  }
+  function showTranscriptEmpty(kind) {
+    var box = $("ls-tr-empty");
+    box.textContent = "";
+    if (kind === "loading") {
+      box.appendChild(el("strong", { text: "Loading the transcript…" }));
+    } else if (kind === "failed") {
+      box.appendChild(el("strong", { text: "The transcript file would not load." }));
+      box.appendChild(document.createTextNode("The audio still plays. Reload to try again."));
+    } else {
+      box.appendChild(el("strong", { text: "No transcript for this one." }));
+      box.appendChild(document.createTextNode("YouTube captions arrive on their own. For other audio, paste a .vtt when you queue it."));
+    }
+    box.hidden = false;
+  }
+  function syncCue(t, force) {
+    if (!S.cues.length) return;
+    var i = cueIndexAt(t);
+    if (i === S.active && !force) return;
+    if (S.active >= 0 && S.cueNodes[S.active]) S.cueNodes[S.active].li.removeAttribute("data-active");
+    S.active = i;
+    if (i < 0) return;
+    var node = S.cueNodes[i].li;
+    node.setAttribute("data-active", "true");
+    if (!audio.paused && S.follow && !S.q && !node.hidden) scrollToCue(node);
+  }
+  var autoScrollAt = 0;
+  function cueVisible(node) {
+    var r = node.getBoundingClientRect();
+    var top = $("ls-transport").getBoundingClientRect().bottom;
+    return r.top >= top - 4 && r.bottom <= window.innerHeight - 24;
+  }
+  function scrollToCue(node) {
+    var r = node.getBoundingClientRect();
+    var top = $("ls-transport").getBoundingClientRect().bottom;
+    var band = window.innerHeight * 0.62;
+    if (r.top >= top + 8 && r.bottom <= band) return;
+    autoScrollAt = Date.now();
+    node.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+  }
+  function userScrolled(e) {
+    if (e && e.target && e.target.closest && e.target.closest(".ls-rail")) return;
+    if (!S.cues.length || audio.paused) return;
+    S.follow = false;
+    S.userScrollAt = Date.now();
+  }
+  window.addEventListener("wheel", userScrolled, { passive: true });
+  window.addEventListener("touchmove", userScrolled, { passive: true });
+  window.addEventListener("keydown", function (e) {
+    if (/^(PageUp|PageDown|Home|End|ArrowUp|ArrowDown)$/.test(e.key) && !isTyping(e.target) && e.target !== seek) userScrolled(e);
+  });
+  var scrollRaf = 0;
+  window.addEventListener("scroll", function () {
+    if (scrollRaf) return;
+    scrollRaf = requestAnimationFrame(function () {
+      scrollRaf = 0;
+      var node = S.active >= 0 && S.cueNodes[S.active] ? S.cueNodes[S.active].li : null;
+      var lost = !!node && !S.follow && !audio.paused && !S.q;
+      if (lost && cueVisible(node)) { S.follow = true; lost = false; }
+      $("ls-follow").setAttribute("data-show", lost ? "true" : "false");
+      var tr = $("ls-transport");
+      tr.setAttribute("data-stuck", tr.getBoundingClientRect().top <= 0.5 ? "true" : "false");
+    });
+  }, { passive: true });
+  $("ls-follow").addEventListener("click", function () {
+    S.follow = true;
+    this.setAttribute("data-show", "false");
+    var node = S.active >= 0 && S.cueNodes[S.active] ? S.cueNodes[S.active].li : null;
+    if (node) node.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+  });
+
+  function applyFilter() {
+    var q = S.q.toLowerCase(), shown = 0;
+    S.cueNodes.forEach(function (n, i) {
+      var hit = !q || S.cues[i].text.toLowerCase().indexOf(q) >= 0;
+      n.li.hidden = !hit;
+      if (hit) shown++;
+      paintCueText(n.text, S.cues[i].text);
+    });
+    var total = S.cues.length;
+    $("ls-tr-count").textContent = !total ? "" : q ? shown + " of " + plural(total, "line", "lines") : plural(total, "line", "lines");
+    if (q && !shown) {
+      var box = $("ls-tr-empty");
+      box.textContent = "";
+      box.appendChild(el("strong", { text: "No line says “" + S.q + "”." }));
+      box.appendChild(document.createTextNode("Try a shorter word, or press Esc to see the whole transcript."));
+      box.hidden = false;
+    } else if (total) {
+      $("ls-tr-empty").hidden = true;
+    }
+  }
+  var qTimer = 0;
+  $("ls-q").addEventListener("input", function () {
+    var v = this.value.trim();
+    clearTimeout(qTimer);
+    qTimer = setTimeout(function () {
+      S.q = v;
+      applyFilter();
+      if (!v) { S.follow = true; syncCue(currentTime(), true); }
+    }, 90);
+  });
+  $("ls-q").addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { this.value = ""; S.q = ""; applyFilter(); this.blur(); S.follow = true; syncCue(currentTime(), true); }
+  });
+
+  /* ---------- Moments ---------- */
+  function saveMoment(i, btn) {
+    var c = S.cues[i], ep = S.cur;
+    if (!c || !ep) return;
+    if (!S.live) { toast(offlineMsg()); return; }
+    if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
+    api("POST", API + "/moments", { episode_id: ep.id, time_sec: num(c.start), quote: c.text, note: "" }).then(function (data) {
+      var m = data.moment;
+      if (!m || !m.id) throw new Error("The server did not return the moment.");
+      S.moments = S.moments.filter(function (x) { return x.id !== m.id; });
+      S.moments.push(m);
+      var node = S.cueNodes[i];
+      if (node) node.li.setAttribute("data-saved", "true");
+      if (btn) { btn.disabled = false; btn.textContent = "Saved"; btn.setAttribute("data-done", "true"); }
+      renderMoments();
+      renderTicks();
+      renderTally();
+      updateQueueMoments();
+      toast("Saved " + clock(c.start) + " to Moments.");
+    }).catch(function (err) {
+      if (btn) { btn.disabled = false; btn.textContent = "Save moment"; }
+      toast("Could not save the moment: " + err.message);
+    });
+  }
+  function updateQueueMoments() { renderQueue(); }
+  function renderMoments() {
+    var list = $("ls-moment-list"), empty = $("ls-moments-empty");
+    list.textContent = "";
+    if (!S.cur) return;
+    var items = momentsOf(S.cur.id);
+    var long = durOf(S.cur) >= 3600;
+    $("ls-mo-count").textContent = items.length ? String(items.length) : "";
+    empty.hidden = !!items.length;
+    items.forEach(function (m) {
+      var t = num(m.time_sec);
+      var timeBtn = el("button", { type: "button", "class": "ls-moment-time", "aria-label": "Play from " + spoken(t), text: clock(t, long) });
+      timeBtn.addEventListener("click", function () {
+        if (hasAudio(S.cur)) seekTo(t, true);
+        var i = cueIndexAt(t);
+        if (i >= 0 && S.cueNodes[i]) {
+          if (S.q) { $("ls-q").value = ""; S.q = ""; applyFilter(); }
+          pick(S.cueNodes[i].li);
+          S.cueNodes[i].li.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        }
+      });
+      var bodyKids = [el("p", { "class": "ls-moment-quote", text: m.quote ? "“" + m.quote + "”" : "Marked at " + clock(t, long) })];
+      if (m.note) bodyKids.push(el("p", { "class": "ls-moment-note", text: m.note }));
+      if (m.created_at) bodyKids.push(el("p", { "class": "ls-moment-date" }, ["Saved ", el("time", { datetime: m.created_at, text: fmtDate(m.created_at) })]));
+      var del = el("button", { type: "button", "class": "ls-moment-del", "data-armed": "false", "aria-label": "Delete moment at " + clock(t, long), title: "Delete", text: "×" });
+      if (!S.live) del.disabled = true;
+      var armTimer = 0;
+      del.addEventListener("click", function () {
+        if (del.getAttribute("data-armed") !== "true") {
+          del.setAttribute("data-armed", "true");
+          del.textContent = "Delete";
+          clearTimeout(armTimer);
+          armTimer = setTimeout(function () { del.setAttribute("data-armed", "false"); del.textContent = "×"; }, 3200);
+          return;
+        }
+        clearTimeout(armTimer);
+        del.disabled = true;
+        api("DELETE", API + "/moments/" + encodeURIComponent(m.id), {}).then(function () {
+          S.moments = S.moments.filter(function (x) { return x.id !== m.id; });
+          var i = cueIndexAt(t);
+          if (i >= 0 && S.cueNodes[i] && Math.abs(num(S.cues[i].start) - t) < 0.05) {
+            var still = momentsOf(S.cur.id).some(function (x) { return Math.abs(num(x.time_sec) - t) < 0.05; });
+            if (!still) {
+              S.cueNodes[i].li.setAttribute("data-saved", "false");
+              var sb = S.cueNodes[i].li.querySelector(".ls-cue-save");
+              if (sb) { sb.textContent = "Save moment"; sb.removeAttribute("data-done"); }
+            }
+          }
+          renderMoments();
+          renderTicks();
+          renderTally();
+          updateQueueMoments();
+          toast("Moment deleted.");
+        }).catch(function (err) {
+          del.disabled = false;
+          del.setAttribute("data-armed", "false");
+          del.textContent = "×";
+          toast("Could not delete: " + err.message);
+        });
+      });
+      list.appendChild(el("li", { "class": "ls-moment" }, [timeBtn, el("div", { "class": "ls-moment-body" }, bodyKids), del]));
+    });
+  }
+
+  /* ---------- Loading an episode ---------- */
+  var vttToken = 0;
+  function loadEpisode(id, opts) {
+    opts = opts || {};
+    var ep = epById(id);
+    if (!ep) return;
+    if (S.cur && S.cur.id !== id) {
+      if (!audio.paused) audio.pause(); else sendProgress();
+    }
+    var same = S.cur && S.cur.id === id;
+    S.cur = ep;
+    S.follow = true;
+    S.delta = same ? S.delta : 0;
+    S.lastSentPos = num(ep.position_sec);
+    try { history.replaceState(null, "", "#" + encodeURIComponent(ep.id)); } catch (e) {}
+    store("broadsheet-listen-last", ep.id);
+
+    Array.prototype.forEach.call(document.querySelectorAll(".ls-q"), function (b) {
+      b.setAttribute("aria-current", b.getAttribute("data-id") === id ? "true" : "false");
+    });
+    renderHead();
+
+    var src = mediaSrc(ep.audio_url);
+    if (!same || audio.getAttribute("src") !== src) {
+      var d0 = num(ep.duration_sec);
+      var resume = Number(ep.played) && d0 && num(ep.position_sec) > d0 - 10 ? 0 : num(ep.position_sec);
+      S.pendingSeek = opts.seek !== undefined ? opts.seek : resume;
+      $("ls-buffer").style.width = "0";
+      if (src) { audio.src = src; audio.load(); } else { audio.removeAttribute("src"); audio.load(); }
+    }
+    renderRate();
+    setTransportEnabled(!!src);
+    transportNote();
+    renderPlayed();
+    renderSleep();
+
+    $("ls-q").value = "";
+    S.q = "";
+    var token = ++vttToken;
+    S.cues = Array.isArray(ep.cues) ? ep.cues.filter(function (c) { return c && c.text; }) : [];
+    if (S.cues.length || !ep.vtt_url || !isHttp) {
+      renderCues();
+      if (!S.cues.length) showTranscriptEmpty("none");
+    } else {
+      $("ls-cues").textContent = "";
+      S.cueNodes = [];
+      $("ls-tr-tools").hidden = true;
+      $("ls-tr-count").textContent = "";
+      showTranscriptEmpty("loading");
+      fetch(mediaSrc(ep.vtt_url), { credentials: "same-origin" }).then(function (r) {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.text();
+      }).then(function (txt) {
+        if (token !== vttToken) return;
+        ep.cues = parseVtt(txt);
+        S.cues = ep.cues;
+        renderCues();
+        renderStats();
+        if (!S.cues.length) showTranscriptEmpty("none");
+      }).catch(function () {
+        if (token === vttToken) showTranscriptEmpty("failed");
+      });
+    }
+    renderMoments();
+    renderTicks();
+    renderStats();
+    paint();
+    mediaSession();
+    if (opts.autoplay && src) playNow();
+  }
+
+  function mediaSession() {
+    if (!("mediaSession" in navigator) || !S.cur) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: titleOf(S.cur), artist: S.cur.channel || "", album: document.title });
+      navigator.mediaSession.setActionHandler("play", playNow);
+      navigator.mediaSession.setActionHandler("pause", function () { audio.pause(); });
+      navigator.mediaSession.setActionHandler("seekbackward", function () { skip(-15); });
+      navigator.mediaSession.setActionHandler("seekforward", function () { skip(30); });
+      navigator.mediaSession.setActionHandler("seekto", function (d) { if (d && isFinite(d.seekTime)) seekTo(d.seekTime); });
+    } catch (e) { /* older browsers: lock-screen controls are optional */ }
+  }
+
+  /* ---------- Remove episode ---------- */
+  var delTimer = 0;
+  $("ls-delete").addEventListener("click", function () {
+    var btn = this, ep = S.cur;
+    if (!ep) return;
+    if (!S.live) { toast(offlineMsg()); return; }
+    if (btn.getAttribute("data-armed") !== "true") {
+      btn.setAttribute("data-armed", "true");
+      btn.textContent = "Remove for good";
+      clearTimeout(delTimer);
+      delTimer = setTimeout(function () { btn.setAttribute("data-armed", "false"); btn.textContent = "Remove episode"; }, 3600);
+      return;
+    }
+    clearTimeout(delTimer);
+    btn.disabled = true;
+    api("DELETE", API + "/" + encodeURIComponent(ep.id), {}).then(function () {
+      audio.pause();
+      var idx = S.eps.indexOf(ep);
+      S.eps = S.eps.filter(function (x) { return x.id !== ep.id; });
+      S.moments = S.moments.filter(function (m) { return m.episode_id !== ep.id; });
+      S.cur = null;
+      audio.removeAttribute("src");
+      audio.load();
+      btn.disabled = false;
+      btn.setAttribute("data-armed", "false");
+      btn.textContent = "Remove episode";
+      renderQueue();
+      renderTally();
+      var next = S.eps[Math.min(idx, S.eps.length - 1)];
+      if (next) loadEpisode(next.id);
+      else try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+      toast("Removed “" + titleOf(ep) + "”.");
+    }).catch(function (err) {
+      btn.disabled = false;
+      btn.setAttribute("data-armed", "false");
+      btn.textContent = "Remove episode";
+      toast("Could not remove: " + err.message);
+    });
+  });
+
+  /* ---------- Add drawer ---------- */
+  var drawer = $("ls-drawer"), toggle = $("ls-add-toggle");
+  function openDrawer(open) {
+    drawer.setAttribute("data-open", open ? "true" : "false");
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      if (!S.live) setStatus($("ls-add-status"), "error", offlineMsg());
+      setTimeout(function () { $("ls-f-url").focus({ preventScroll: true }); }, 60);
+    }
+  }
+  toggle.addEventListener("click", function () { openDrawer(drawer.getAttribute("data-open") !== "true"); });
+  $("ls-cancel").addEventListener("click", function () { openDrawer(false); toggle.focus(); });
+  $("ls-add").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var status = $("ls-add-status");
+    if (!S.live) { setStatus(status, "error", offlineMsg()); return; }
+    var url = $("ls-f-url").value.trim();
+    if (!url) { setStatus(status, "error", "Add a link first: a podcast MP3 or M4A, or a YouTube talk."); $("ls-f-url").focus(); return; }
+    var dl = $("ls-f-download").checked;
+    var payload = {
+      url: url,
+      title: $("ls-f-title").value.trim(),
+      channel: $("ls-f-channel").value.trim(),
+      note: $("ls-f-note").value.trim(),
+      vtt_text: $("ls-f-vtt").value,
+      download_audio: dl
+    };
+    var submit = $("ls-submit");
+    submit.disabled = true;
+    setStatus(status, "busy", dl ? "Queuing and downloading the audio. Long talks can take a minute…" : "Queuing…");
+    api("POST", API + "/add", payload).then(function (data) {
+      var ep = data.episode;
+      if (!ep || !ep.id) throw new Error("The server did not return the episode.");
+      S.eps = S.eps.filter(function (x) { return x.id !== ep.id; });
+      S.eps.unshift(ep);
+      renderQueue();
+      renderTally();
+      loadEpisode(ep.id);
+      $("ls-add").reset();
+      $("ls-f-download").checked = true;
+      submit.disabled = false;
+      if (ep.status === "error") {
+        setStatus(status, "error", "Queued, but the audio failed: " + (ep.error_msg || "no reason given."));
+      } else {
+        setStatus(status, "ok", "Queued “" + titleOf(ep) + "”" + ((ep.cues || []).length ? " with " + plural(ep.cues.length, "transcript line", "transcript lines") + "." : "."));
+        setTimeout(function () { if (status.getAttribute("data-tone") === "ok") { openDrawer(false); setStatus(status, "", ""); } }, 1600);
+      }
+    }).catch(function (err) {
+      submit.disabled = false;
+      setStatus(status, "error", "Not queued: " + err.message);
+    });
+  });
+
+  /* ---------- Keyboard ---------- */
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (isTyping(e.target)) return;
+    var k = e.key;
+    if (k === "/") { if (S.cues.length) { e.preventDefault(); $("ls-q").focus(); } return; }
+    if (!S.cur) return;
+    var onControl = e.target && e.target.closest && e.target.closest("button, a, summary");
+    if ((k === " " || k === "Spacebar") && !onControl) { e.preventDefault(); togglePlay(); return; }
+    if (k === "k" || k === "K") { togglePlay(); return; }
+    if (k === "j" || k === "J") { skip(-15); return; }
+    if (k === "l" || k === "L") { skip(30); return; }
+    if ((k === "m" || k === "M") && S.active >= 0) {
+      var node = S.cueNodes[S.active];
+      saveMoment(S.active, node ? node.li.querySelector(".ls-cue-save") : null);
+    }
+  });
+
+  /* ---------- Layout bits ---------- */
+  function measureTransport() {
+    var h = $("ls-transport").getBoundingClientRect().height;
+    root.style.setProperty("--transport-h", Math.ceil(h + 16) + "px");
+  }
+  if ("ResizeObserver" in window) new ResizeObserver(measureTransport).observe($("ls-transport"));
+  else window.addEventListener("resize", measureTransport);
+  window.addEventListener("resize", function () { renderSleep(); });
+
+  /* ---------- Boot ---------- */
+  function pickStart() {
+    var fromHash = decodeURIComponent((location.hash || "").slice(1));
+    var want = epById(fromHash) || epById(recall("broadsheet-listen-last") || "");
+    if (want) return want;
+    for (var i = 0; i < S.eps.length; i++) if (!Number(S.eps[i].played) && S.eps[i].status !== "error") return S.eps[i];
+    return S.eps[0] || null;
+  }
+  function start() {
+    renderTally();
+    renderQueue();
+    var ep = pickStart();
+    if (ep) loadEpisode(ep.id);
+  }
+  start();
+  renderRate();
+  renderSleep();
+  measureTransport();
+  window.addEventListener("hashchange", function () {
+    var ep = epById(decodeURIComponent((location.hash || "").slice(1)));
+    if (ep && (!S.cur || S.cur.id !== ep.id)) loadEpisode(ep.id);
+  });
+
+  if (isHttp) {
+    api("GET", API).then(function (data) {
+      S.live = true;
+      var fresh = cleanEps(data.episodes);
+      var curId = S.cur && S.cur.id;
+      fresh.forEach(function (ep) {
+        var old = epById(ep.id);
+        if (old && (!ep.cues || !ep.cues.length) && old.cues && old.cues.length) ep.cues = old.cues;
+      });
+      S.eps = fresh;
+      S.moments = cleanMoments(data.moments);
+      renderTally();
+      renderQueue();
+      var keep = curId && epById(curId);
+      if (keep && S.cur) {
+        var prev = S.cur;
+        if (mediaSrc(keep.audio_url) === mediaSrc(prev.audio_url)) {
+          if (!audio.paused || audio.readyState > 0) keep.position_sec = prev.position_sec;
+          S.cur = keep;
+          renderHead();
+          if (keep.cues && keep.cues.length && keep.cues !== S.cues) { S.cues = keep.cues; renderCues(); }
+          renderMoments();
+          renderTicks();
+          renderPlayed();
+          transportNote();
+          paint();
+        } else {
+          loadEpisode(keep.id);
+        }
+      } else {
+        S.cur = null;
+        var ep = pickStart();
+        if (ep) loadEpisode(ep.id);
+      }
+      setMode("live");
+    }).catch(function () { setMode("offline"); });
+  } else {
+    setMode("offline");
+  }
+})();
+</script>
+</body>
+</html>

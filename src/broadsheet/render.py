@@ -414,8 +414,21 @@ def render_taste_wall_html(title: str, finds: list[dict[str, Any]], collections:
     )
 
 
+def render_listen_html(title: str, episodes: list[dict[str, Any]], moments: list[dict[str, Any]], feed_url: str = "./podcast.xml") -> str:
+    tpl_html = (TEMPLATES_DIR / "listen.html").read_text(encoding="utf-8")
+    tpl_css = (TEMPLATES_DIR / "listen.css").read_text(encoding="utf-8")
+    bootstrap = json.dumps({"episodes": episodes, "moments": moments}, ensure_ascii=False).replace("</", "<\\/")
+    return (
+        tpl_html.replace("{{TITLE}}", _esc(title))
+        .replace("{{INLINE_CSS}}", tpl_css)
+        .replace("{{PODCAST_FEED_URL}}", _esc(feed_url))
+        .replace("{{LISTEN_BOOTSTRAP_JSON}}", bootstrap)
+    )
+
+
 def publish_site(cfg: BroadsheetConfig, edition: Edition | None = None) -> Path:
-    """Write index.html, taste.html, llms.txt, feed.json, edition.md, and dated archive into `site/`."""
+    """Write index.html, taste.html, listen.html, podcast.xml, llms.txt, feed.json, and edition.md into `site/`."""
+    from .listen import build_podcast_rss, parse_vtt, safe_listen_file
     from .store import BroadsheetStore
 
     ed_files = sorted(cfg.editions_dir.glob("*.json"), reverse=True)
@@ -443,12 +456,26 @@ def publish_site(cfg: BroadsheetConfig, edition: Edition | None = None) -> Path:
 
     finds: list[dict[str, Any]] = []
     collections: list[dict[str, Any]] = []
+    episodes: list[dict[str, Any]] = []
+    moments: list[dict[str, Any]] = []
     if cfg.db_path.exists():
         with BroadsheetStore(cfg.db_path, readonly=True) as store:
             finds = store.list_taste_finds(limit=200)
             collections = store.list_taste_collections()
+            episodes = store.list_listen_episodes(limit=100)
+            for ep in episodes:
+                if ep.get("vtt_path"):
+                    vf = safe_listen_file(cfg.workspace, ep["vtt_path"])
+                    ep["cues"] = parse_vtt(vf.read_text(encoding="utf-8", errors="replace")) if vf else []
+                else:
+                    ep["cues"] = []
+            moments = store.list_listen_moments(limit=200)
     if (TEMPLATES_DIR / "taste.html").exists():
         (site / "taste.html").write_text(render_taste_wall_html(cfg.title, finds, collections), encoding="utf-8")
+    if (TEMPLATES_DIR / "listen.html").exists():
+        (site / "listen.html").write_text(render_listen_html(cfg.title, episodes, moments), encoding="utf-8")
+    base_url = f"http://{cfg.server_host}:{cfg.server_port}"
+    (site / "podcast.xml").write_text(build_podcast_rss(cfg.title, base_url, episodes, cfg.workspace), encoding="utf-8")
 
     for ed in editions[:14]:
         (ed_site_dir / f"{ed.edition_date}.html").write_text(

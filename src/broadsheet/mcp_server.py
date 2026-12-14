@@ -49,6 +49,12 @@ class BroadsheetMCPServer:
                 "mimeType": "application/json",
                 "annotations": {"audience": ["assistant"], "priority": 0.85},
             },
+            {
+                "uri": "broadsheet://listen",
+                "name": "Listen Audio Queue & Saved Moments",
+                "mimeType": "application/json",
+                "annotations": {"audience": ["user", "assistant"], "priority": 0.75},
+            },
         ]
 
     def read_resource(self, uri: str) -> dict[str, Any]:
@@ -77,6 +83,15 @@ class BroadsheetMCPServer:
                     "uri": uri,
                     "mimeType": "application/json",
                     "text": json.dumps(store.list_taste_finds(limit=50), indent=2),
+                }
+            if uri == "broadsheet://listen":
+                return {
+                    "uri": uri,
+                    "mimeType": "application/json",
+                    "text": json.dumps(
+                        {"episodes": store.list_listen_episodes(limit=50), "moments": store.list_listen_moments(limit=100)},
+                        indent=2,
+                    ),
                 }
         raise ValueError(f"Unknown resource URI: {uri}")
 
